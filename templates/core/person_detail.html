@@ -1,0 +1,211 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ person.full_name }}{% if person.position %} · {{ person.position.name }}{% endif %}</h1>
+    <p>{% if person.department %}{{ person.department.path }}{% endif %}{% if person.position.grade %} · грейд {{ person.position.grade }}{% endif %}{% if person.manager %} · руководитель: {{ person.manager.full_name }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    {% if stats.assessment_complete %}<span class="badge done">Оценка завершена</span>
+    {% elif stats.required_count %}<span class="badge warn">Оценка: {{ stats.assessed }} из {{ stats.required_count }}</span>{% endif %}
+    {% if user.can_manage_catalog %}<a class="btn ghost sm" href="{% url 'person_edit' person.pk %}">Изменить</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid cols-4" style="margin-bottom:18px">
+  <div class="kpi"><div class="v">{{ stats.no_gap_share|pct }}</div><div class="l">Соответствие профилю: доля компетенций без разрыва</div></div>
+  <div class="kpi"><div class="v {% if stats.gap_sum %}alert{% endif %}">{{ stats.gap_sum }}</div><div class="l">Сумма разрывов, уровней</div></div>
+  <div class="kpi"><div class="v {% if stats.divergences %}alert{% endif %}">{{ stats.divergences }}</div><div class="l">Расхождений «сам — руководитель» на 2+ уровня</div></div>
+  <div class="kpi"><div class="v">{{ stats.studied }}/{{ stats.required_count }}</div><div class="l">Материалов по профилю изучено</div>
+    <div class="progress"><span style="width:{% widthratio stats.studied stats.required_count|default:1 100 %}%"></span></div></div>
+</div>
+
+<nav class="tabs pills">
+  <a href="?tab=assessment" class="{% if tab == 'assessment' %}active{% endif %}">Оценка</a>
+  <a href="?tab=plan" class="{% if tab == 'plan' %}active{% endif %}">План развития</a>
+  <a href="?tab=readiness" class="{% if tab == 'readiness' %}active{% endif %}">Готовность к следующей роли</a>
+</nav>
+
+{% if tab == 'assessment' %}
+<div class="card meta-strip">
+  <div><span>Руководитель</span>{{ person.manager.full_name|default:"—" }}</div>
+  <div><span>Согласует повышения</span>{{ superior.full_name|default:"не определён" }}</div>
+  <div><span>Индекс соответствия</span>{{ compliance|pct }}</div>
+  <div><span>Рейтинг</span>{{ rating.total|pct }}</div>
+  <div><span>Роль · дата приёма</span>{{ person.get_role_display }} · {{ person.hired_at|date:"d.m.Y"|default:"—" }}</div>
+</div>
+
+<div class="card flush">
+  <div style="padding:18px 24px 8px" class="card-head">
+    <h2>Оценка компетенций</h2>
+    <div class="legend"><span><i class="cell ok"></i>соответствует</span><span><i class="cell warn"></i>разрыв 1</span><span><i class="cell bad"></i>разрыв 2+</span><span><span class="div-mark">!</span> расхождение «сам — руководитель» 2+</span></div>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Компетенция</th><th class="center">Требуется</th><th class="center">Руководитель</th><th class="center">Сам</th><th>Подтвердил</th><th>Действия</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><b>{{ r.competency.name }}</b>
+          <div class="muted" style="font-size:12px">{% if r.competency.code %}{{ r.competency.code }} · {% endif %}{{ r.competency.group_name }} · <a href="{% url 'competency_material' r.competency.pk %}?user={{ person.pk }}&next={{ request.get_full_path|urlencode }}">открыть материал</a>{% if r.studied %} <span title="материал изучен">✓</span>{% endif %}</div></td>
+        <td class="center">{{ r.required|default:"—" }}</td>
+        <td class="center"><span class="lvl {{ r.status }}">{{ r.level }}</span></td>
+        <td class="center">{% if r.self_level is not None %}<span class="lvl self">{{ r.self_level }}</span>{% if r.divergence %} <span class="div-mark" title="Расхождение с оценкой руководителя на 2+ уровня — нужна калибровка">!</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="muted" style="font-size:12px">{% if r.ec.confirmed_by %}{{ r.ec.confirmed_by.short_name }}, {{ r.ec.confirmed_at|date:"d.m.Y" }}<br>{{ r.ec.get_source_display }}{% else %}—{% endif %}</td>
+        <td>
+          <div class="actions">
+          {% if can_manage %}
+            <form class="inline-form" method="post" action="{% url 'set_level' person.pk r.competency.pk %}">{% csrf_token %}
+              <select name="level">{% for lv in r.allowed_levels %}<option value="{{ lv }}" {% if lv == r.level %}selected{% endif %}>{{ lv }}</option>{% endfor %}</select>
+              <button class="btn sm ok" type="submit" title="Ручное подтверждение уровня руководителем">Подтвердить</button>
+            </form>
+          {% endif %}
+          {% if is_self %}
+            <form class="inline-form" method="post" action="{% url 'self_assess' r.competency.pk %}">{% csrf_token %}
+              <select name="level">{% for lv, name in level_choices %}<option value="{{ lv }}" {% if lv == r.self_level %}selected{% endif %}>{{ lv }}</option>{% endfor %}</select>
+              <button class="btn sm ghost" type="submit">Самооценка</button>
+            </form>
+          {% endif %}
+          {% if is_self or can_manage %}{% if r.can_promote %}
+            {% if r.pending_promotion %}<span class="badge blue">заявка на рассмотрении</span>
+            {% else %}<a class="btn sm secondary" href="{% url 'promotion_new' person.pk r.competency.pk %}">Запросить {{ r.level|add:1 }}</a>{% endif %}
+          {% endif %}{% endif %}
+          </div>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">Для должности не заданы требования. {% if user.can_manage_catalog and person.position %}<a href="{% url 'position_matrix' person.position.pk %}">Задать профиль должности</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if can_manage %}<p class="muted" style="padding:10px 24px 16px;margin:0;font-size:12px">Руководитель может подтвердить уровень вручную: понизить — на любой, повысить — только на одну ступень. Калибровку на несколько ступеней выполняет HR.</p>{% endif %}
+</div>
+
+<div class="grid cols-3">
+  <div class="card">
+    <div class="card-head"><h2>Заявки на повышение</h2></div>
+    {% if requests %}<ul class="list-plain">{% for r in requests %}
+      <li><div style="display:flex;justify-content:space-between;gap:8px"><span>{{ r.competency.name }}: {{ r.from_level }} → <b>{{ r.to_level }}</b></span>
+        <span class="badge {% if r.status == 'ok' %}done{% elif r.status == 'nok' %}bad{% elif r.status == 'pending' %}blue{% endif %}">{{ r.get_status_display }}</span></div>
+        <div class="muted" style="font-size:12px">{{ r.created_at|date:"d.m.Y" }} · {{ r.approver.short_name|default:"" }}{% if r.decision_comment %} · {{ r.decision_comment }}{% endif %}</div></li>
+    {% endfor %}</ul>{% else %}<p class="muted">Заявок нет.</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Тесты</h2></div>
+    {% if attempts %}<ul class="list-plain">{% for a in attempts %}
+      <li><div style="display:flex;justify-content:space-between;gap:8px"><a href="{% url 'attempt_detail' a.pk %}">{{ a.test.title }}</a>
+        <span>{% if a.status == 'finished' %}{{ a.percent|pct }} <span class="badge {% if a.passed %}done{% else %}bad{% endif %}">{% if a.passed %}сдан{% else %}не сдан{% endif %}</span>{% else %}<span class="badge">{{ a.get_status_display }}</span>{% endif %}</span></div>
+        <div class="muted" style="font-size:12px">{{ a.started_at|date:"d.m.Y" }}</div></li>
+    {% endfor %}</ul>{% else %}<p class="muted">Тесты не проходились.</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>История уровней</h2></div>
+    {% if history %}<ul class="list-plain">{% for h in history|slice:":8" %}
+      <li><div>{{ h.competency.name }}: {{ h.old_level|default_if_none:"—" }} → <b>{{ h.new_level }}</b></div>
+        <div class="muted" style="font-size:12px">{{ h.created_at|date:"d.m.Y" }} · {{ h.get_source_display }}{% if h.changed_by %} · {{ h.changed_by.short_name }}{% endif %}</div></li>
+    {% endfor %}</ul>{% else %}<p class="muted">Изменений нет.</p>{% endif %}
+  </div>
+</div>
+
+{% elif tab == 'plan' %}
+<div class="card">
+  <div class="card-head" style="align-items:flex-start">
+    <div><h2 style="margin-bottom:4px">План развития на 6 месяцев</h2>
+      <div class="muted">До 3 фокусов по наибольшему разрыву. Разговор по плану — 20 минут, проверка через 6 месяцев.</div></div>
+    <div class="actions">
+      <details class="popover"><summary class="btn sm secondary">Разговор по ИПР</summary>
+        <div class="popover-body">
+          <b>Разговор по ИПР — 20 минут</b>
+          <ol>
+            <li><b>3 мин.</b> Цель: зачем развиваться и к какой роли идём.</li>
+            <li><b>5 мин.</b> Самооценка против оценки руководителя: где расходимся и почему.</li>
+            <li><b>7 мин.</b> Выбор до 3 фокусов: самые большие разрывы, повышение на одну ступень.</li>
+            <li><b>5 мин.</b> Действия 70/20/10, сроки и чем подтверждаем результат.</li>
+          </ol>
+          <div class="muted">Проверка выполнения — через 6 месяцев: по фактам из колонки «подтверждение».</div>
+        </div>
+      </details>
+      <span class="chip" title="Фактическое распределение действий: {{ plan.split.70 }}% практика / {{ plan.split.20 }}% обучение через других / {{ plan.split.10 }}% формальное обучение">70/20/10</span>
+      {% if can_manage %}<a class="btn sm secondary" href="{% url 'milestone_new' %}?user={{ person.pk }}">+ Действие</a>
+        {% if user.can_use_assistant %}<form method="post" action="{% url 'assistant_dev_plan' %}" data-loading class="inline-form">{% csrf_token %}
+          <input type="hidden" name="user" value="{{ person.pk }}"><input type="hidden" name="horizon" value="6">
+          <button class="btn sm" type="submit">ИИ: план развития</button><span class="spinner muted">генерирую…</span></form>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  {% if plan.focuses %}
+  <div class="grid cols-3 focus-grid">
+    {% for f in plan.focuses %}
+    <div class="focus">
+      <div class="focus-head"><b>Фокус {{ forloop.counter }}. {{ f.competency.name }}</b><span class="step">{{ f.level }} → {{ f.target }}</span></div>
+      <div class="muted focus-sub">{{ f.competency.group_name }} · <a href="{% url 'competency_material' f.competency.pk %}?user={{ person.pk }}&next={{ request.get_full_path|urlencode }}">открыть материал</a></div>
+      {% for m in f.items %}
+      <div class="action-item {% if m.status == 'done' %}is-done{% endif %}">
+        <span class="act act-{{ m.activity }}" title="{{ m.get_activity_display }}">{{ m.activity }}</span>
+        <div class="action-body">
+          <div class="action-title">{{ m.title }}{% if m.is_overdue %} <span class="badge bad">просрочено</span>{% elif m.status == 'done' %} <span class="badge done">выполнено</span>{% elif m.status == 'in_progress' %} <span class="badge blue">в работе</span>{% endif %}</div>
+          <div class="muted action-meta">{% if m.weeks %}{{ m.weeks }} нед. · {% endif %}до {{ m.due_date|date:"d.m.Y" }}{% if m.evidence %} · подтверждение: {{ m.evidence }}{% endif %}</div>
+          <div class="actions action-btns">
+            {% if is_self and m.status == 'planned' %}<form method="post" action="{% url 'milestone_status' m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="in_progress"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm ghost">В работу</button></form>{% endif %}
+            {% if can_manage and m.status != 'done' %}<form method="post" action="{% url 'milestone_status' m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm ghost">Выполнено</button></form>{% endif %}
+            {% if can_manage %}<a class="btn sm ghost" href="{% url 'milestone_edit' m.pk %}">✎</a>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% if can_manage %}<a class="add-action" href="{% url 'milestone_new' %}?user={{ person.pk }}&competency={{ f.competency.pk }}&target_level={{ f.target }}">+ действие</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="legend" style="margin-top:14px">
+    <span><span class="act act-70">70</span> практика на рабочем месте</span>
+    <span><span class="act act-20">20</span> обучение через других: наставник, разборы, обратная связь</span>
+    <span><span class="act act-10">10</span> формальное обучение: курсы, тренинги</span>
+    <span>· выполнено {{ plan.done }} из {{ plan.total }}</span>
+  </div>
+  {% else %}
+    <div class="empty">Плана развития пока нет.{% if can_manage %} Добавьте действия вручную или сформируйте план с ИИ-помощником по разрывам профиля.{% endif %}</div>
+  {% endif %}
+</div>
+
+{% if plan.extra or plan.other %}
+<div class="card">
+  <h2>Другие действия</h2>
+  <ul class="list-plain">
+    {% for f in plan.extra %}{% for m in f.items %}<li><span class="act act-{{ m.activity }}">{{ m.activity }}</span> {{ m.title }} <span class="muted">· {{ f.competency.name }} {{ f.level }} → {{ f.target }} · до {{ m.due_date|date:"d.m.Y" }}</span></li>{% endfor %}{% endfor %}
+    {% for m in plan.other %}<li><span class="act act-{{ m.activity }}">{{ m.activity }}</span> {{ m.title }} <span class="muted">· до {{ m.due_date|date:"d.m.Y" }}</span></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% else %}
+{% if readiness %}
+  {% for r in readiness %}
+  <div class="card">
+    <div class="card-head" style="align-items:flex-start">
+      <div><h2 style="margin-bottom:4px">→ {{ r.position.name }}</h2>
+        <div class="muted">{% if r.position.grade %}грейд {{ r.position.grade }} · {% endif %}выполнено требований {{ r.met }} из {{ r.total }}</div></div>
+      <span class="ready {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}">{{ r.percent|pct }}</span>
+    </div>
+    <div class="progress {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}"><span style="width:{{ r.percent|default:0 }}%"></span></div>
+    {% if r.gaps %}
+    <table style="margin-top:14px">
+      <thead><tr><th>Чего не хватает</th><th class="center">Требуется</th><th class="center">Сейчас</th><th class="center">Разрыв</th><th></th></tr></thead>
+      <tbody>{% for g in r.gaps %}
+        <tr><td><b>{{ g.competency.name }}</b><div class="muted" style="font-size:12px">{{ g.competency.group_name }}</div></td>
+          <td class="center">{{ g.required }}</td><td class="center"><span class="lvl {% if g.gap >= 2 %}bad{% else %}warn{% endif %}">{{ g.level }}</span></td>
+          <td class="center">{{ g.gap }}</td>
+          <td class="num"><a href="{% url 'competency_material' g.competency.pk %}?next={{ request.get_full_path|urlencode }}">открыть материал</a></td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% else %}<p class="muted" style="margin-top:12px">Все требования роли выполнены — сотрудник готов к переходу.</p>{% endif %}
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="card"><div class="empty">Для должности не задан карьерный трек (следующие роли).
+    {% if user.can_manage_catalog and person.position %}<a href="{% url 'position_edit' person.position.pk %}">Указать следующие роли</a>{% endif %}</div></div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Тепловая карта компетенций</h1>
+    <p>Доля сотрудников, соответствующих требуемому уровню, по направлениям и блокам компетенций</p></div>
+</div>
+<form class="filters" method="get">
+  <div class="field"><label>Столбцы</label><select name="detail" onchange="this.form.submit()">
+    <option value="0" {% if not detail %}selected{% endif %}>Блоки компетенций</option>
+    <option value="1" {% if detail %}selected{% endif %}>Отдельные компетенции</option></select></div>
+  <div class="field"><label>Глубина структуры</label><select name="depth" onchange="this.form.submit()">
+    <option value="0" {% if depth == 0 %}selected{% endif %}>Только направления</option>
+    <option value="1" {% if depth == 1 %}selected{% endif %}>+ отделы</option>
+    <option value="5" {% if depth > 1 %}selected{% endif %}>Вся структура</option></select></div>
+  <div class="legend">
+    <span><i class="h-ok"></i>≥85%</span><span><i class="h-mid"></i>70–84%</span><span><i class="h-warn"></i>50–69%</span><span><i class="h-bad"></i>&lt;50%</span><span><i class="h-na"></i>нет требований</span>
+  </div>
+</form>
+<div class="card flush table-wrap">
+  {% if rows and columns %}
+  <table class="matrix heat">
+    <thead><tr>
+      <th class="sticky">Подразделение</th><th class="num">Чел.</th><th class="center">Итого</th>
+      {% for c in columns %}<th class="{% if detail %}rot{% else %}center{% endif %}" title="{{ c.path }}">{% if detail %}<div>{{ c.name|truncatechars:28 }}</div>{% else %}{{ c.name }}{% endif %}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="sticky" style="padding-left:{{ r.depth|indent }}px">{% if r.depth == 0 %}<b>{{ r.department.name }}</b>{% else %}{{ r.department.name }}{% endif %}</td>
+        <td class="num">{{ r.headcount }}</td>
+        <td class="cell {{ r.total_cls }}">{{ r.total|pct }}</td>
+        {% for c in r.cells %}
+          <td class="cell {{ c.cls }}" title="{{ c.competency.name }}: {{ c.pairs }} оценок, средний разрыв {{ c.avg_gap|default_if_none:'—' }}">{% if c.coverage is not None %}{{ c.coverage }}%{% else %}—{% endif %}</td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Нет данных для построения карты.</div>{% endif %}
+</div>
+<p class="muted" style="font-size:12px">Наведите на ячейку, чтобы увидеть число оценок и средний разрыв. Покрытие компетенции в направлении ниже {{ threshold|floatformat:0 }}% автоматически создаёт эскалацию.</p>
+{% endblock %}

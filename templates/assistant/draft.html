@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Черновик ИИ: {{ draft.get_kind_display }}</h1>
+    <p>{{ draft.created_at|date:"d.m.Y H:i" }} · {{ draft.created_by.short_name|default:"" }}{% if draft.applied_at %} · <span class="badge done">применён {{ draft.applied_at|date:"d.m.Y H:i" }}</span>{% endif %}</p></div>
+  <a class="btn ghost" href="{% url 'assistant' %}">← ИИ-помощник</a>
+</div>
+
+{% if p.summary %}<div class="card ai-box"><p style="margin:0">{{ p.summary }}</p></div>{% endif %}
+
+<form method="post" action="{% url 'assistant_apply' draft.pk %}">{% csrf_token %}
+
+{% if draft.kind == 'competency_model' %}
+  <div class="card">
+    <h2>Куда применить</h2>
+    <div class="filters" style="margin:0">
+      <div class="field"><label>Должность (профиль)</label><select name="position"><option value="">— создать новую —</option>
+        {% for pos in positions %}<option value="{{ pos.pk }}" {% if draft.params.position_id == pos.pk|stringformat:'s' %}selected{% endif %}>{{ pos.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Название новой должности</label><input type="text" name="new_position" value="{% if not draft.params.position_id %}{{ draft.params.position_name }}{% endif %}"></div>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:8px">Оставьте оба поля пустыми, чтобы только пополнить справочник компетенций без профиля должности. Совпадающие по названию компетенции не дублируются.</p>
+  </div>
+  {% for cl in p.clusters %}
+    <div class="card flush">
+      <div class="subhead" style="padding:12px 24px"><b>{{ cl.name }}</b> <span class="muted">{{ cl.description }}</span></div>
+      <table><tbody>
+      {% for c in cl.competencies %}
+        <tr>
+          <td style="width:30px"><input type="checkbox" name="pick" value="{{ c.key }}" checked></td>
+          <td><b>{{ c.name }}</b> {% if c.exists %}<span class="badge blue">уже в справочнике</span>{% else %}<span class="badge done">новая</span>{% endif %}
+            <div class="muted" style="font-size:12px">{{ c.description }}</div>
+            <span class="toggle" data-toggle="d-{{ c.key }}" style="width:auto;font-size:12px">▸ уровни</span>
+            <div class="levels" id="d-{{ c.key }}">{% for lv in c.levels %}<div><b>{{ lv.level }}</b> — {{ lv.description }}</div>{% endfor %}</div>
+          </td>
+          <td style="width:180px"><label class="muted" style="font-size:12px">Требуемый уровень</label>
+            <select name="lvl_{{ c.key }}">{% for lv in level_choices %}<option value="{{ lv }}" {% if lv == c.required_level %}selected{% endif %}>{{ lv|level_name }}</option>{% endfor %}</select></td>
+        </tr>
+      {% endfor %}
+      </tbody></table>
+    </div>
+  {% endfor %}
+
+{% elif draft.kind == 'test' %}
+  <div class="card">
+    <h2>{{ p.title }}</h2><p class="muted">{{ p.description }}</p>
+    <p class="muted">Компетенция: {{ draft.params.competency }}, уровень {{ draft.params.level }}</p>
+    {% for q in p.questions %}
+      <div class="take-q"><p><b>{{ forloop.counter }}. {{ q.text }}</b> <span class="badge">{{ q.kind }}</span></p>
+        <ul class="list-plain">{% for c in q.choices %}<li style="padding:2px 0;border:0"><span class="{% if c.is_correct %}correct{% endif %}">{% if c.is_correct %}✔{% else %}·{% endif %} {{ c.text }}</span></li>{% endfor %}</ul></div>
+    {% endfor %}
+  </div>
+
+{% elif draft.kind == 'dev_plan' %}
+  <div class="card flush">
+    <div style="padding:12px 18px"><b>Сотрудник:</b> {{ draft.params.user }} · горизонт {{ draft.params.horizon }} мес.</div>
+    <table>
+      <thead><tr><th></th><th>70/20/10</th><th>Действие</th><th>Компетенция</th><th class="center">Цель</th><th>Срок</th></tr></thead>
+      <tbody>{% for m in p.milestones %}
+        <tr><td><input type="checkbox" name="pick" value="{{ m.key }}" checked></td>
+          <td>{% if m.activity %}<span class="act act-{{ m.activity }}">{{ m.activity }}</span>{% endif %}</td>
+          <td><b>{{ m.title }}</b><div class="muted" style="font-size:12px">{{ m.description }}{% if m.evidence %} · подтверждение: {{ m.evidence }}{% endif %}{% if m.weeks %} · {{ m.weeks }} нед.{% endif %}</div></td>
+          <td>{{ m.competency }}</td><td class="center">{{ m.target_level }}</td><td>{{ m.due|date:"d.m.Y" }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+{% endif %}
+
+<div class="actions">
+  <button class="btn" type="submit" {% if draft.applied_at %}data-confirm="Черновик уже применялся. Применить ещё раз?"{% endif %}>Применить</button>
+  <a class="btn ghost" href="{% url 'assistant' %}">Отмена</a>
+</div>
+</form>
+{% endblock %}

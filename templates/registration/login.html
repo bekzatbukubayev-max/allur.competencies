@@ -1,0 +1,27 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход · Единая матрица компетенций · Allur</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  {% if brand_fonts %}<link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">{% endif %}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="ornament" aria-hidden="true">{% include "_ornament.svg" %}</div>
+  <div class="login-logo">{% include "_logo.svg" %}<div>Жігер барда, жолдар ашық</div></div>
+  <form method="post" class="login-card stack">
+    {% csrf_token %}
+    <h1>Единая матрица компетенций</h1>
+    <p class="muted">Войдите под своей учётной записью</p>
+    {% if form.non_field_errors %}<ul class="messages"><li class="error">Неверный логин или пароль.</li></ul>{% endif %}
+    <div class="field"><label for="id_username">Логин</label><input type="text" name="username" id="id_username" autofocus required></div>
+    <div class="field"><label for="id_password">Пароль</label><input type="password" name="password" id="id_password" required></div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn" type="submit" style="width:100%">Войти</button>
+  </form>
+</div>
+</body>
+</html>

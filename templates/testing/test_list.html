@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Внутренние тесты</h1><p>Успешная сдача теста на следующий уровень автоматически создаёт заявку на повышение (OK/NOK)</p></div>
+  {% if user.can_author_tests %}<div class="actions"><a class="btn" href="{% url 'test_new' %}">+ Создать тест</a>
+    {% if user.can_use_assistant %}<a class="btn secondary" href="{% url 'assistant' %}#test">ИИ: сгенерировать</a>{% endif %}</div>{% endif %}
+</div>
+<div class="card flush table-wrap">
+<table>
+  <thead><tr><th>Тест</th><th>Компетенция</th><th class="center">Уровень</th><th class="num">Вопросов</th><th class="num">Проходной</th><th>Мой результат</th><th></th></tr></thead>
+  <tbody>
+  {% for t in tests %}
+    <tr>
+      <td><b>{{ t.title }}</b> {% if not t.is_published %}<span class="badge">черновик</span>{% endif %}
+        {% if t.description %}<div class="muted" style="font-size:12px">{{ t.description|truncatechars:140 }}</div>{% endif %}</td>
+      <td>{{ t.competency|default:"—" }}</td>
+      <td class="center">{{ t.level|default:"—" }}</td>
+      <td class="num">{{ t.q_count }}</td>
+      <td class="num">{{ t.pass_percent }}%</td>
+      <td>{% if t.my %}{{ t.my.best|pct }} {% if t.my_passed %}<span class="badge done">сдан</span>{% endif %} <span class="muted">({{ t.my.n }} поп.)</span>{% else %}—{% endif %}</td>
+      <td class="num"><div class="actions" style="justify-content:flex-end">
+        {% if t.is_published %}<a class="btn sm" href="{% url 'test_take' t.pk %}">Пройти</a>{% endif %}
+        {% if t.editable %}<a class="btn sm ghost" href="{% url 'test_edit' t.pk %}">✎</a>
+          <a class="btn sm ghost" href="{% url 'test_registry' %}?test={{ t.pk }}">Попытки ({{ t.a_count }})</a>{% endif %}
+      </div></td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="empty">Тестов пока нет</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

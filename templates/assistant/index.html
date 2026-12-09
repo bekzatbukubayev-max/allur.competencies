@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>ИИ-помощник</h1>
+    <p>Боты-помощники формируют черновики. Ничего не попадает в справочники, пока вы не просмотрите результат и не нажмёте «Применить». Генерация занимает до минуты.</p></div>
+</div>
+<div class="grid cols-3">
+  {% if user.can_manage_catalog %}
+  <form method="post" action="{% url 'assistant_competency_model' %}" class="card ai-box stack" data-loading>{% csrf_token %}
+    <h2>1. Профиль компетенций для должности</h2>
+    <p class="muted">Предложит блоки, компетенции с описанием уровней 1–4 и требуемые уровни. Учитывает уже существующий справочник, чтобы матрица оставалась единой.</p>
+    <div class="field"><label>Существующая должность</label>
+      <select name="position"><option value="">— новая должность —</option>
+        {% for p in positions %}<option value="{{ p.pk }}" {% if selected_position == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name }}{% if p.department %} ({{ p.department.name }}){% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label>или название новой</label><input type="text" name="position_name" placeholder="Например: Инженер-технолог сварочного производства"></div>
+    <div class="field"><label>Направление / подразделение</label><input type="text" name="department_name" placeholder="Подставится из должности, если пусто"></div>
+    <div class="field"><label>Описание роли и задач</label><textarea name="description" rows="4" placeholder="Ключевые задачи, зона ответственности, что важно для бизнеса"></textarea></div>
+    <button class="btn" type="submit">Сформировать</button> <span class="spinner muted">Claude думает…</span>
+  </form>
+  {% endif %}
+
+  <form method="post" action="{% url 'assistant_test' %}" class="card ai-box stack" id="test" data-loading>{% csrf_token %}
+    <h2>2. Тест по компетенции</h2>
+    <p class="muted">Сгенерирует вопросы под конкретный уровень на основе описания уровней. Тест создаётся черновиком — проверьте и опубликуйте в конструкторе.</p>
+    <div class="field"><label>Компетенция</label><select name="competency" required>
+      {% for c in competencies %}<option value="{{ c.pk }}">{{ c.path }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Проверяемый уровень</label><select name="level">
+      <option value="1">1 — базовый</option><option value="2" selected>2 — опытный</option><option value="3">3 — продвинутый</option><option value="4">4 — эксперт</option></select></div>
+    <div class="field"><label>Количество вопросов</label><input type="number" name="n_questions" value="8" min="3" max="20"></div>
+    <div class="field"><label><input type="checkbox" name="with_open" value="1"> Добавить открытые вопросы (кейсы)</label></div>
+    <div class="field"><label>Пожелания</label><textarea name="extra" rows="2" placeholder="Например: упор на безопасность, примеры из сборочного производства"></textarea></div>
+    <button class="btn" type="submit">Сгенерировать тест</button> <span class="spinner muted">Claude думает…</span>
+  </form>
+
+  <form method="post" action="{% url 'assistant_dev_plan' %}" class="card ai-box stack" data-loading>{% csrf_token %}
+    <h2>3. План развития (вехи)</h2>
+    <p class="muted">По разрывам сотрудника с профилем должности предложит вехи — повышение строго на одну ступень за раз.</p>
+    <div class="field"><label>Сотрудник</label><select name="user" required>
+      {% for p in people %}<option value="{{ p.pk }}">{{ p.full_name }}{% if p.position %} — {{ p.position.name }}{% endif %}</option>{% empty %}<option value="">нет подчинённых</option>{% endfor %}</select></div>
+    <div class="field"><label>Горизонт, мес.</label><select name="horizon"><option>3</option><option selected>6</option><option>12</option></select></div>
+    <div class="field"><label>Пожелания руководителя</label><textarea name="extra" rows="2"></textarea></div>
+    <button class="btn" type="submit" {% if not people %}disabled{% endif %}>Составить план</button> <span class="spinner muted">Claude думает…</span>
+  </form>
+</div>
+
+<div class="card flush">
+  <div style="padding:14px 18px"><h2 style="margin:0">Последние черновики</h2></div>
+  <table>
+    <thead><tr><th>Дата</th><th>Тип</th><th>Параметры</th><th>Автор</th><th>Статус</th></tr></thead>
+    <tbody>{% for d in drafts %}
+      <tr><td><a href="{% url 'assistant_draft' d.pk %}">{{ d.created_at|date:"d.m.Y H:i" }}</a></td><td>{{ d.get_kind_display }}</td>
+        <td class="muted">{{ d.params.position_name|default:"" }}{{ d.params.competency|default:"" }}{{ d.params.user|default:"" }}</td>
+        <td>{{ d.created_by.short_name|default:"" }}</td>
+        <td>{% if d.applied_at %}<span class="badge done">применён</span>{% else %}<span class="badge">черновик</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="empty">Черновиков пока нет</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

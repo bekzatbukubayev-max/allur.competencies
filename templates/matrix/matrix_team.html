@@ -1,0 +1,76 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+{% include "matrix/_matrix_tabs.html" %}
+<form class="filters" method="get">
+  <input type="hidden" name="view" value="team">
+  <div class="field"><label>Подразделение</label>
+    <select name="department" onchange="this.form.submit()"><option value="">Все доступные</option>
+      {% for d, depth in departments %}<option value="{{ d.pk }}" {% if dept == d.pk|stringformat:'s' %}selected{% endif %}>{{ depth|tree_pad }}{{ d.name }}</option>{% endfor %}
+    </select></div>
+</form>
+
+<div class="grid cols-4">
+  <div class="kpi"><div class="v">{{ overview.headcount }}</div><div class="l">Сотрудников в команде</div></div>
+  <div class="kpi"><div class="v {% if overview.coverage is not None and overview.coverage < 90 %}alert{% endif %}">{{ overview.coverage|pct }}</div><div class="l">Охват оценкой (цель ≥ 90%)</div></div>
+  <div class="kpi"><div class="v">{{ overview.avg_compliance|pct }}</div><div class="l">Средний индекс соответствия профилю</div></div>
+  <div class="kpi"><div class="v {% if overview.divergences %}alert{% endif %}">{{ overview.divergences }}</div><div class="l">Расхождений на 2+ уровня — на калибровку</div></div>
+</div>
+
+<div class="team-grid">
+  <div class="card flush">
+    <div class="card-head" style="padding:18px 24px 6px">
+      <h2>Тепловая карта команды</h2>
+      <div class="legend"><span><i class="cell ok"></i>соответствует</span><span><i class="cell warn"></i>разрыв 1</span><span><i class="cell bad"></i>разрыв 2+</span><span><i class="cell na"></i>не требуется</span></div>
+    </div>
+    <div class="table-wrap">
+    {% if rows and columns %}
+    <table class="matrix team">
+      <thead><tr>
+        <th class="sticky">Сотрудник</th>
+        {% for c in columns %}<th class="vert" title="{{ c.path }}"><span>{{ c.code|default:c.name|truncatechars:14 }}</span></th>{% endfor %}
+        <th class="num">Индекс</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="sticky"><a href="{% url 'person_detail' r.user.pk %}">{{ r.user.short_name }}</a> <span class="muted">{{ r.user.position|default:"" }}</span></td>
+          {% for cell in r.cells %}
+            {% if cell.required or cell.level %}
+            <td class="cell {{ cell.status }}{% if cell.divergence %} div{% endif %}"
+                title="{{ cell.competency.name }}: подтверждено {{ cell.level }}{% if cell.required %}, требуется {{ cell.required }}{% endif %}{% if cell.self_level is not None %}, самооценка {{ cell.self_level }}{% endif %}">{{ cell.level }}</td>
+            {% else %}<td class="cell empty-cell">–</td>{% endif %}
+          {% endfor %}
+          <td class="num muted">{{ r.compliance|pct }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="empty">Нет данных: назначьте сотрудникам должности и задайте требования в профилях должностей.</div>{% endif %}
+    </div>
+    <p class="muted" style="padding:10px 24px 16px;margin:0;font-size:12px">В ячейке — подтверждённый уровень. Красная точка — самооценка расходится с оценкой руководителя на 2+ уровня. Наведите курсор, чтобы увидеть требование и самооценку.</p>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Главные дефициты команды</h2>
+      {% for d in overview.deficits %}
+        <div class="deficit">
+          <div class="deficit-head"><a href="{% url 'competency_material' d.competency.pk %}?next={{ request.get_full_path|urlencode }}">{{ d.competency.name }}</a><b>{{ d.share }}%</b></div>
+          <div class="bar"><span style="width:{{ d.share }}%"></span></div>
+          <div class="muted deficit-sub">разрыв у {{ d.with_gap }} из {{ d.n }}, средний {{ d.avg_gap|floatformat:1 }}</div>
+        </div>
+      {% empty %}<p class="muted">Дефицитов нет — все соответствуют профилям.</p>{% endfor %}
+    </div>
+    <div class="card">
+      <h2>Готовность к следующей роли</h2>
+      {% for r in overview.readiness %}
+        <div class="ready-row">
+          <a href="{% url 'person_detail' r.user.pk %}?tab=readiness">{{ r.user.short_name }}</a>
+          <span class="muted ready-pos">→ {{ r.position.name }}</span>
+          <span class="ready {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}">{{ r.percent|floatformat:0 }}%</span>
+        </div>
+      {% empty %}<p class="muted">Карьерные треки не заданы. HR указывает следующие роли в карточке должности.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

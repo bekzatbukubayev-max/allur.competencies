@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Реестр прохождения тестов</h1><p>Все попытки в пределах ваших прав. Открытые ответы проверяются здесь.</p></div>
+  <a class="btn secondary" href="{% url 'test_registry_export' %}?{{ request.GET.urlencode }}">Выгрузить CSV (Excel)</a>
+</div>
+<form class="filters" method="get">
+  <div class="field"><label>Тест</label><select name="test"><option value="">Все</option>
+    {% for t in tests %}<option value="{{ t.pk }}" {% if f.test == t.pk|stringformat:'s' %}selected{% endif %}>{{ t.title }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Подразделение</label><select name="department"><option value="">Все</option>
+    {% for d, depth in departments %}<option value="{{ d.pk }}" {% if f.department == d.pk|stringformat:'s' %}selected{% endif %}>{{ depth|tree_pad }}{{ d.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Статус</label><select name="status"><option value="">Любой</option>
+    {% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Результат</label><select name="result"><option value="">Любой</option>
+    <option value="passed" {% if f.result == 'passed' %}selected{% endif %}>Сдан</option><option value="failed" {% if f.result == 'failed' %}selected{% endif %}>Не сдан</option></select></div>
+  <div class="field"><label>Сотрудник</label><input type="search" name="q" value="{{ f.q|default:'' }}" placeholder="Фамилия"></div>
+  <div class="field"><label>С</label><input type="date" name="date_from" value="{{ f.date_from|default:'' }}"></div>
+  <div class="field"><label>По</label><input type="date" name="date_to" value="{{ f.date_to|default:'' }}"></div>
+  <button class="btn secondary" type="submit">Применить</button>
+</form>
+<div class="card flush table-wrap">
+<table>
+  <thead><tr><th>Дата</th><th>Сотрудник</th><th>Подразделение</th><th>Тест</th><th>Компетенция / ур.</th><th class="num">Баллы</th><th class="num">%</th><th>Статус</th></tr></thead>
+  <tbody>
+  {% for a in items %}
+    <tr>
+      <td class="muted">{{ a.started_at|date:"d.m.Y H:i" }}</td>
+      <td><a href="{% url 'person_detail' a.user_id %}">{{ a.user.full_name }}</a></td>
+      <td>{{ a.user.department|default:"—" }}</td>
+      <td><a href="{% url 'attempt_detail' a.pk %}">{{ a.test.title }}</a></td>
+      <td>{{ a.test.competency|default:"—" }}{% if a.test.level %} / {{ a.test.level }}{% endif %}</td>
+      <td class="num">{{ a.score|floatformat:"-1" }} / {{ a.max_score|floatformat:"-1" }}</td>
+      <td class="num">{{ a.percent|pct }}</td>
+      <td>{% if a.status == 'finished' %}<span class="badge {% if a.passed %}done{% else %}bad{% endif %}">{% if a.passed %}сдан{% else %}не сдан{% endif %}</span>
+          {% elif a.status == 'needs_review' %}<a class="badge warn" href="{% url 'attempt_detail' a.pk %}">на проверке →</a>
+          {% else %}<span class="badge">{{ a.get_status_display }}</span>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="8" class="empty">Попыток нет</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

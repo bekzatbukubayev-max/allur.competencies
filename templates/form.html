@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><h1>{{ title }}</h1></div><a class="btn ghost" href="{{ back|default:'/' }}">← Назад</a></div>
+<div class="card" style="max-width:720px">
+  <form method="post" class="stack">{% csrf_token %}
+    {% include "_fields.html" %}
+    <div class="actions">
+      <button class="btn" type="submit">Сохранить</button>
+      {% if can_delete %}<button class="btn danger" type="submit" name="delete" value="1" data-confirm="Удалить безвозвратно?">Удалить</button>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Структура и должности</h1><p>Направления → отделы → группы. Должность — это ролевой профиль с требованиями к компетенциям.</p></div>
+  {% if user.can_manage_catalog %}<div class="actions"><a class="btn" href="{% url 'department_new' %}">+ Подразделение</a><a class="btn secondary" href="{% url 'position_new' %}">+ Должность</a></div>{% endif %}
+</div>
+<div class="grid cols-2">
+  <div class="card flush">
+    <div style="padding:14px 18px"><h2 style="margin:0">Оргструктура</h2></div>
+    {% for d, depth in tree %}
+      <div class="tree-row {% if depth == 0 %}cluster{% endif %}" style="padding-left:{{ depth|indent }}px">
+        <div class="name">
+          {% if depth == 0 %}<strong>{{ d.name }}</strong>{% else %}{{ d.name }}{% endif %}
+          <span class="badge">{{ d.get_kind_display }}</span>
+          <div class="muted" style="font-size:12px">Руководитель: {% if d.head %}<a href="{% url 'person_detail' d.head.pk %}">{{ d.head.full_name }}</a>{% else %}<span class="wrong">не назначен</span>{% endif %} · {{ d.headcount }} чел.</div>
+        </div>
+        <div class="actions">
+          <a class="btn sm ghost" href="{% url 'people' %}?department={{ d.pk }}">Люди</a>
+          {% if user.can_manage_catalog %}<a class="btn sm ghost" href="{% url 'department_new' %}?parent={{ d.pk }}">+ дочернее</a><a class="btn sm ghost" href="{% url 'department_edit' d.pk %}">✎</a>{% endif %}
+        </div>
+      </div>
+    {% empty %}<div class="empty">Структура пуста</div>{% endfor %}
+  </div>
+
+  <div class="card flush">
+    <div style="padding:14px 18px"><h2 style="margin:0">Должности (ролевые профили)</h2></div>
+    <table>
+      <thead><tr><th>Должность</th><th>Подразделение</th><th class="num">Требований</th><th class="num">Сотрудников</th><th></th></tr></thead>
+      <tbody>{% for p in positions %}
+        <tr><td><a href="{% url 'position_matrix' p.pk %}">{{ p.name }}</a></td><td>{{ p.department|default:"—" }}</td>
+          <td class="num">{% if p.req_count %}{{ p.req_count }}{% else %}<span class="wrong">0</span>{% endif %}</td><td class="num">{{ p.emp_count }}</td>
+          <td class="num">{% if user.can_manage_catalog %}<a class="btn sm ghost" href="{% url 'position_edit' p.pk %}">✎</a>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="empty">Должностей нет</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Иерархия компетенций</h1><p>Структурная карта: блоки → компетенции → уровни 1–4 с поведенческими индикаторами</p></div>
+  {% if user.can_manage_catalog %}<div class="actions">
+    <a class="btn" href="{% url 'competency_new' %}?kind=cluster">+ Блок</a>
+    <a class="btn secondary" href="{% url 'competency_new' %}">+ Компетенция</a>
+    {% if user.can_use_assistant %}<a class="btn secondary" href="{% url 'assistant' %}">ИИ: сформировать</a>{% endif %}
+  </div>{% endif %}
+</div>
+<div class="card flush">
+  {% for n in nodes %}
+    <div class="tree-row {% if n.c.is_cluster %}cluster{% endif %} {% if not n.c.is_active %}inactive{% endif %}" style="padding-left:{{ n.depth|indent }}px">
+      <div class="name">
+        {% if n.c.is_cluster %}
+          <strong>{{ n.c.name }}</strong>
+        {% else %}
+          <span class="toggle" data-toggle="lv-{{ n.c.pk }}">▸</span> <b>{{ n.c.name }}</b>
+          {% if n.c.code %}<span class="badge">{{ n.c.code }}</span>{% endif %}
+          {% if n.req_count %}<span class="badge blue" title="Используется в профилях должностей">в {{ n.req_count }} профилях</span>{% endif %}
+          {% if not n.c.is_active %}<span class="badge">неактивна</span>{% endif %}
+        {% endif %}
+        {% if n.c.description %}<div class="muted" style="font-size:12px">{{ n.c.description }}</div>{% endif %}
+        {% if not n.c.is_cluster %}
+          <div class="levels" id="lv-{{ n.c.pk }}">
+            {% for lv in n.levels %}<div><b>{{ lv.level }}</b> — {{ lv.description }}</div>{% empty %}<div class="muted">Описания уровней не заданы</div>{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      <div class="actions">
+        {% if not n.c.is_cluster %}<a class="btn sm ghost" href="{% url 'competency_material' n.c.pk %}?next={{ request.get_full_path|urlencode }}">материал</a>{% endif %}
+        {% if user.can_manage_catalog %}
+          {% if n.c.is_cluster %}
+            <a class="btn sm ghost" href="{% url 'competency_new' %}?parent={{ n.c.pk }}">+ компетенция</a>
+            <a class="btn sm ghost" href="{% url 'competency_new' %}?parent={{ n.c.pk }}&kind=cluster">+ подблок</a>
+          {% elif user.can_author_tests %}
+            <a class="btn sm ghost" href="{% url 'test_new' %}?competency={{ n.c.pk }}">+ тест</a>
+          {% endif %}
+          <a class="btn sm ghost" href="{% url 'competency_edit' n.c.pk %}">✎</a>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}<div class="empty">Справочник компетенций пуст. {% if user.can_use_assistant %}<a href="{% url 'assistant' %}">Сформируйте его с ИИ-помощником</a>{% endif %}</div>{% endfor %}
+</div>
+{% endblock %}

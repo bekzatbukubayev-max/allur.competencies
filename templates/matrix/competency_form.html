@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><h1>{% if instance %}{{ instance.name }}{% else %}Новый элемент иерархии{% endif %}</h1></div><a class="btn ghost" href="{% url 'competency_map' %}">← К иерархии</a></div>
+<form method="post" class="stack">{% csrf_token %}
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Основное</h2>
+    {% if form.non_field_errors %}<ul class="messages">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% for field in form %}{% if not field.name|slice:":6" == "level_" and not field.name|slice:":9" == "evidence_" %}
+      <div class="field">
+        {% if field.widget_type == 'checkbox' %}<label>{{ field }} {{ field.label }}</label>{% else %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+        {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}{{ field.errors }}
+      </div>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="card">
+    <h2>Описание уровней</h2>
+    <p class="muted">Заполняется для компетенций (для блоков не нужно).</p>
+    {% for field, ev in form.level_items %}
+      <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+      <div class="field" style="margin-top:-8px"><label for="{{ ev.id_for_label }}" class="muted" style="font-weight:400">{{ ev.label }}</label>{{ ev }}</div>
+    {% endfor %}
+  </div>
+</div>
+<div class="actions">
+  <button class="btn" type="submit">Сохранить</button>
+  {% if instance %}<button class="btn danger" type="submit" name="delete" value="1" data-confirm="Удалить элемент и всё вложенное?">Удалить</button>{% endif %}
+</div>
+</form>
+{% endblock %}

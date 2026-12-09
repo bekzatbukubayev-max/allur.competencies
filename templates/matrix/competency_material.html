@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="material card">
+  <a class="close" href="{{ back }}" title="Закрыть">×</a>
+  <div class="eyebrow">Обучающий материал</div>
+  <h1>{{ c.name }}</h1>
+  <div class="muted">{% if c.code %}{{ c.code }} · {% endif %}{{ c.group_name }}{% if not is_self %} · для сотрудника {{ person.short_name }}{% endif %}</div>
+
+  {% if c.description %}<p class="lead">{{ c.description }}</p>{% endif %}
+  <div class="facts">
+    {% if c.why %}<div><span>Зачем Allur:</span> {{ c.why }}</div>{% endif %}
+    {% if c.indicators %}<div><span>Показатели:</span> {{ c.indicators }}</div>{% endif %}
+    {% if c.decisions %}<div><span>Решения:</span> {{ c.decisions }}</div>{% endif %}
+  </div>
+
+  <h2 class="red">Как выглядит по уровням</h2>
+  <table class="levels-table">
+    <thead><tr><th style="width:70px">Ур.</th><th>Что делает</th><th style="width:34%">Факт для 3–4</th></tr></thead>
+    <tbody>
+    {% for lv in levels %}
+      <tr class="{% if lv.is_required %}required{% endif %}">
+        <td><b>{{ lv.level }}</b>{% if lv.is_required %}<div class="req-label">требуется</div>{% endif %}
+          {% if ec and ec.level == lv.level %}<div class="muted" style="font-size:11px">подтверждён</div>{% endif %}</td>
+        <td>{{ lv.description }}</td>
+        <td>{% if lv.level >= 3 and lv.evidence %}{{ lv.evidence }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="3" class="empty">Описания уровней не заполнены.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="red">Самопроверка: что ты делаешь стабильно?</h2>
+  {% if is_self %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="selfcheck">
+    <p class="muted" style="margin-bottom:8px">Отметьте то, что вы делаете регулярно, а не разово. Самооценка — наивысший уровень, где отмечены все ступени до него включительно.</p>
+    {% for lv in levels %}
+      <label class="check-row"><input type="checkbox" name="levels" value="{{ lv.level }}" {% if lv.checked %}checked{% endif %}>
+        <span><b>{{ lv.level }}.</b> {{ lv.description }}</span></label>
+    {% endfor %}
+    <div class="actions" style="margin-top:14px">
+      <button class="btn" type="submit">Сохранить самопроверку</button>
+      {% if studied %}<span class="badge done">материал изучен</span>{% else %}
+      <button class="btn secondary" type="submit" name="action" value="studied" formnovalidate>Отметить как изученный</button>{% endif %}
+    </div>
+  </form>
+  {% else %}
+    <p class="muted">Самопроверку проходит сам сотрудник в своём профиле.{% if ec and ec.self_level is not None %} Текущая самооценка {{ person.short_name }}: <b>{{ ec.self_level }}</b>.{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ attempt.test.title }}</h1><p>{{ attempt.user.full_name }} · {{ attempt.started_at|date:"d.m.Y H:i" }}</p></div>
+  <a class="btn ghost" href="{% url 'test_registry' %}">← Реестр</a>
+</div>
+<div class="grid cols-4" style="margin-bottom:18px">
+  <div class="kpi accent"><div class="v">{{ attempt.percent|pct }}</div><div class="l">Результат (проходной {{ attempt.test.pass_percent }}%)</div></div>
+  <div class="kpi"><div class="v">{{ attempt.score|floatformat:"-1" }} / {{ attempt.max_score|floatformat:"-1" }}</div><div class="l">Баллы</div></div>
+  <div class="kpi"><div class="v">{% if attempt.status == 'finished' %}<span class="badge {% if attempt.passed %}done{% else %}bad{% endif %}">{% if attempt.passed %}Сдан{% else %}Не сдан{% endif %}</span>{% else %}<span class="badge blue">{{ attempt.get_status_display }}</span>{% endif %}</div><div class="l">Статус</div></div>
+  <div class="kpi"><div class="v" style="font-size:18px">{{ attempt.duration|default:"—" }}</div><div class="l">Длительность{% if attempt.reviewed_by %} · проверил {{ attempt.reviewed_by.short_name }}{% endif %}</div></div>
+</div>
+
+<form method="post" class="card">{% csrf_token %}
+  {% for it in items %}
+    <div class="take-q">
+      <p><b>{{ forloop.counter }}. {{ it.q.text|linebreaksbr }}</b>
+        <span class="muted">— {% if it.a.points_awarded is None %}ожидает проверки{% else %}{{ it.a.points_awarded|floatformat:"-1" }} из {{ it.q.points }}{% endif %}</span></p>
+      {% if it.q.kind == 'text' %}
+        <div class="answer-box">{{ it.a.text|default:"(нет ответа)"|linebreaksbr }}</div>
+        {% if reviewer and attempt.status == 'needs_review' and it.a.text %}
+          <div class="inline-form" style="margin-top:6px"><label>Баллы (0–{{ it.q.points }}):</label>
+            <input type="number" step="0.5" min="0" max="{{ it.q.points }}" name="pts_{{ it.q.id }}" value="{{ it.a.points_awarded|default_if_none:0 }}"></div>
+        {% endif %}
+      {% else %}
+        <ul class="list-plain">{% for c in it.q.choices.all %}
+          <li style="padding:3px 0;border:0">
+            {% if c.id in it.selected_ids %}☑{% else %}☐{% endif %}
+            <span class="{% if show_keys and c.is_correct %}correct{% elif c.id in it.selected_ids and show_keys %}wrong{% endif %}">{{ c.text }}</span>
+            {% if show_keys and c.is_correct %}<span class="muted">(верный)</span>{% endif %}
+          </li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if reviewer and attempt.status == 'needs_review' %}<button class="btn" type="submit">Завершить проверку</button>{% endif %}
+</form>
+{% endblock %}

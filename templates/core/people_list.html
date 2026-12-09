@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Сотрудники</h1><p>Видны сотрудники в пределах ваших прав</p></div>
+  {% if user.can_manage_catalog %}<a class="btn" href="{% url 'person_new' %}">+ Сотрудник</a>{% endif %}
+</div>
+<form class="filters" method="get">
+  <div class="field"><label>Поиск</label><input type="search" name="q" value="{{ q }}" placeholder="ФИО, логин, должность"></div>
+  <div class="field"><label>Подразделение</label>
+    <select name="department"><option value="">Все</option>
+      {% for d, depth in departments %}<option value="{{ d.pk }}" {% if dept == d.pk|stringformat:'s' %}selected{% endif %}>{{ depth|tree_pad }}{{ d.name }}</option>{% endfor %}
+    </select></div>
+  <button class="btn secondary" type="submit">Найти</button>
+</form>
+<div class="card flush table-wrap">
+<table>
+  <thead><tr><th>ФИО</th><th>Логин</th><th>Роль</th><th>Подразделение</th><th>Должность</th><th>Руководитель</th><th></th></tr></thead>
+  <tbody>
+  {% for p in people %}
+    <tr>
+      <td><a href="{% url 'person_detail' p.pk %}">{{ p.full_name }}</a></td>
+      <td class="muted">{{ p.username }}</td>
+      <td><span class="badge">{{ p.get_role_display }}</span></td>
+      <td>{{ p.department|default:"—" }}</td>
+      <td>{{ p.position|default:"—" }}</td>
+      <td>{{ p.manager.short_name|default:"—" }}</td>
+      <td class="num">{% if user.can_manage_catalog %}<a class="btn sm ghost" href="{% url 'person_edit' p.pk %}">Изменить</a>{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="empty">Никого не найдено</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

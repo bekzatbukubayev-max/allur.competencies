@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Рейтинги</h1>
+    <p>Итог = соответствие матрице ({{ weights.matrix|floatformat:2 }}) + средний лучший результат тестов ({{ weights.tests|floatformat:2 }}) + выполнение вех в срок ({{ weights.milestones|floatformat:2 }}). Отсутствующие компоненты не штрафуют — веса перераспределяются.</p></div>
+</div>
+<form class="filters" method="get">
+  <div class="field"><label>Подразделение</label>
+    <select name="department" onchange="this.form.submit()"><option value="">Все доступные</option>
+      {% for d, depth in departments %}<option value="{{ d.pk }}" {% if dept == d.pk|stringformat:'s' %}selected{% endif %}>{{ depth|tree_pad }}{{ d.name }}</option>{% endfor %}
+    </select></div>
+</form>
+<div class="grid" style="grid-template-columns: minmax(0,3fr) minmax(0,1fr)">
+  <div class="card flush table-wrap">
+    <table>
+      <thead><tr><th class="num">#</th><th>Сотрудник</th><th>Подразделение</th><th class="num">Матрица</th><th class="num">Тесты</th><th class="num">Вехи</th><th style="width:180px">Итог</th></tr></thead>
+      <tbody>{% for r in rows %}
+        <tr>
+          <td class="num">{{ r.place|default:"—" }}</td>
+          <td><a href="{% url 'person_detail' r.user.pk %}">{{ r.user.full_name }}</a><div class="muted" style="font-size:11px">{{ r.user.position|default:"" }}</div></td>
+          <td>{{ r.user.department|default:"—" }}</td>
+          <td class="num">{{ r.matrix|pct }}</td><td class="num">{{ r.tests|pct }}</td><td class="num">{{ r.milestones|pct }}</td>
+          <td><div style="display:flex;gap:8px;align-items:center"><b style="width:52px">{{ r.total|pct }}</b>
+            <div class="progress {{ r.total|pct_class }}" style="flex:1"><span style="width:{{ r.total|default:0 }}%"></span></div></div></td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="empty">Нет данных</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Рейтинг подразделений</h2>
+    <table><tbody>{% for d in dept_rows %}
+      <tr><td>{{ forloop.counter }}</td><td>{{ d.department.name }}<div class="muted" style="font-size:11px">{{ d.n }} чел.</div></td><td class="num"><b>{{ d.avg|pct }}</b></td></tr>
+    {% empty %}<tr><td class="empty">Нет данных</td></tr>{% endfor %}</tbody></table>
+  </div>
+</div>
+{% endblock %}

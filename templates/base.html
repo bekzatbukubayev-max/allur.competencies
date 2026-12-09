@@ -1,0 +1,75 @@
+{% load static app_tags %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Единая матрица компетенций · Allur{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  {% if brand_fonts %}<link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">{% endif %}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<div class="layout">
+  <nav class="sidebar">
+    <a class="brand" href="{% url 'dashboard' %}" aria-label="allur — на главную">{% include "_logo.svg" %}<small>Единая матрица компетенций</small></a>
+    {% url 'person_detail' user.pk as my_url %}
+    <a href="{% url 'dashboard' %}" class="nav {% nav_active '/' %}">Главная</a>
+    <a href="{{ my_url }}" class="nav {% nav_active my_url %}">Мой профиль</a>
+
+    <div class="group">Компетенции</div>
+    <a href="{% url 'competency_map' %}" class="nav {% nav_active '/competencies/' %}">Иерархия компетенций</a>
+    <a href="{% url 'matrix' %}" class="nav {% nav_active '/matrix/' %}">Матрица</a>
+    {% if user.can_view_heatmap %}<a href="{% url 'heatmap' %}" class="nav {% nav_active '/heatmap/' %}">Тепловая карта</a>{% endif %}
+    <a href="{% url 'ratings' %}" class="nav {% nav_active '/ratings/' %}">Рейтинги</a>
+
+    <div class="group">Процессы</div>
+    <a href="{% url 'promotions' %}" class="nav {% nav_active '/promotions/' %}">Повышения OK/NOK {% if nav_pending_approvals %}<span class="count">{{ nav_pending_approvals }}</span>{% endif %}</a>
+    <a href="{% url 'milestones' %}" class="nav {% nav_active '/milestones/' %}">Вехи</a>
+    {% if user.can_view_all or user.is_head %}
+    <a href="{% url 'escalations' %}" class="nav {% nav_active '/escalations/' %}">Эскалации {% if nav_my_escalations %}<span class="count">{{ nav_my_escalations }}</span>{% endif %}</a>
+    {% endif %}
+
+    <div class="group">Тесты</div>
+    <a href="{% url 'test_list' %}" class="nav {% nav_active '/tests/' exclude='/tests/registry/' %}">Внутренние тесты</a>
+    <a href="{% url 'test_registry' %}" class="nav {% nav_active '/tests/registry/' %}">Реестр прохождения {% if nav_to_review %}<span class="count">{{ nav_to_review }}</span>{% endif %}</a>
+
+    {% if user.can_use_assistant %}
+    <div class="group">ИИ</div>
+    <a href="{% url 'assistant' %}" class="nav {% nav_active '/assistant/' %}">ИИ-помощник</a>
+    {% endif %}
+
+    <div class="group">Организация</div>
+    <a href="{% url 'people' %}" class="nav {% nav_active '/people/' exclude=my_url %}">Сотрудники</a>
+    <a href="{% url 'structure' %}" class="nav {% nav_active '/structure/' %}">Структура и должности</a>
+    {% if user.is_admin_role %}<a class="nav" href="/admin/">Администрирование</a>{% endif %}
+  </nav>
+  <div class="main">
+    <div class="topbar">
+      <span>{{ user.full_name }}</span>
+      <span class="role">{{ user.get_role_display }}</span>
+      <a href="{% url 'password_change' %}">Сменить пароль</a>
+      <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button class="btn secondary sm" type="submit">Выйти</button></form>
+    </div>
+    <div class="content">
+      {% if messages %}
+      <ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+<script>
+// Сворачивание описаний уровней и индикатор загрузки для долгих форм (ИИ)
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('[data-toggle]');
+  if (t) { var el = document.getElementById(t.dataset.toggle); if (el) el.classList.toggle('open'); }
+});
+document.addEventListener('submit', function (e) {
+  if (e.target.matches('form[data-loading]')) e.target.classList.add('loading');
+  var c = e.submitter && e.submitter.dataset.confirm;
+  if (c && !confirm(c)) { e.preventDefault(); e.target.classList.remove('loading'); }
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

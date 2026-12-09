@@ -1,0 +1,5 @@
+Django>=6.1,<6.2
+anthropic>=2.18
+python-dotenv>=1.0
+# Для PostgreSQL в проде раскомментируйте:
+# psycopg[binary]>=3.2

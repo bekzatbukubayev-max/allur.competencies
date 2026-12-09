@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% if test %}Тест: {{ test.title }}{% else %}Новый тест{% endif %}</h1><p>Конструктор: параметры теста и вопросы с вариантами ответов</p></div>
+  <div class="actions">
+    {% if test %}
+      <a class="btn ghost" href="{% url 'test_registry' %}?test={{ test.pk }}">Попытки</a>
+      <form method="post" action="{% url 'test_copy' test.pk %}">{% csrf_token %}<button class="btn ghost" type="submit">Копировать</button></form>
+    {% endif %}
+    <a class="btn ghost" href="{% url 'test_list' %}">← К тестам</a>
+  </div>
+</div>
+<form method="post" id="builder">{% csrf_token %}
+<div class="grid" style="grid-template-columns: minmax(0,1fr) minmax(0,2fr)">
+  <div class="card stack" style="align-self:start">
+    <h2>Параметры</h2>
+    {% include "_fields.html" %}
+    <div class="actions">
+      <button class="btn" type="submit">Сохранить тест</button>
+      {% if test %}<button class="btn danger" type="submit" name="delete" value="1" data-confirm="Удалить тест?">Удалить</button>{% endif %}
+    </div>
+  </div>
+  <div>
+    {% if locked %}
+      <div class="card"><b>Вопросы заблокированы</b><p class="muted">По тесту уже есть попытки, поэтому вопросы нельзя менять — это сохранит корректность реестра. Создайте копию теста, чтобы выпустить новую версию.</p></div>
+    {% endif %}
+    <div id="questions"></div>
+    {% if not locked %}
+    <div class="actions">
+      <button type="button" class="btn secondary" data-add="single">+ Один вариант</button>
+      <button type="button" class="btn secondary" data-add="multiple">+ Несколько вариантов</button>
+      <button type="button" class="btn secondary" data-add="text">+ Открытый вопрос</button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<input type="hidden" name="questions_json" id="questions_json">
+</form>
+{{ questions_json|json_script:"initial-questions" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var locked = {{ locked|yesno:"true,false" }};
+  var data = JSON.parse(JSON.parse(document.getElementById('initial-questions').textContent) || '[]');
+  var root = document.getElementById('questions');
+  var KINDS = {single: 'Один вариант', multiple: 'Несколько вариантов', text: 'Открытый ответ'};
+
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else if (k === 'checked' || k === 'disabled') e[k] = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+
+  function render() {
+    root.innerHTML = '';
+    if (!data.length) root.appendChild(el('div', {'class': 'card empty', text: 'Добавьте вопросы кнопками ниже'}));
+    data.forEach(function (q, i) {
+      var card = el('div', {'class': 'q-card'});
+      var kindSel = el('select', {style: 'width:auto', disabled: locked, onchange: function () {
+        q.kind = this.value;
+        if (q.kind !== 'text' && (!q.choices || q.choices.length < 2)) q.choices = [{text: '', is_correct: true}, {text: '', is_correct: false}];
+        if (q.kind === 'single') { var f = false; q.choices.forEach(function (c) { if (c.is_correct && !f) f = true; else c.is_correct = false; }); }
+        render();
+      }});
+      Object.keys(KINDS).forEach(function (k) { var o = el('option', {value: k, text: KINDS[k]}); if (k === q.kind) o.selected = true; kindSel.appendChild(o); });
+      var head = el('div', {'class': 'q-head'}, [
+        el('span', {'class': 'n', text: 'Вопрос ' + (i + 1)}), kindSel,
+        el('label', {'class': 'muted', text: 'Баллы:'}),
+        el('input', {type: 'number', min: 1, max: 100, value: q.points || 1, style: 'width:70px', disabled: locked, oninput: function () { q.points = parseInt(this.value) || 1; }}),
+        el('span', {style: 'flex:1'}),
+        locked ? null : el('button', {type: 'button', 'class': 'btn sm ghost', text: '↑', onclick: function () { if (i > 0) { data.splice(i - 1, 0, data.splice(i, 1)[0]); render(); } }}),
+        locked ? null : el('button', {type: 'button', 'class': 'btn sm ghost', text: '↓', onclick: function () { if (i < data.length - 1) { data.splice(i + 1, 0, data.splice(i, 1)[0]); render(); } }}),
+        locked ? null : el('button', {type: 'button', 'class': 'btn sm danger', text: '✕', onclick: function () { if (confirm('Удалить вопрос?')) { data.splice(i, 1); render(); } }})
+      ]);
+      card.appendChild(head);
+      var ta = el('textarea', {rows: 2, placeholder: 'Текст вопроса', disabled: locked, oninput: function () { q.text = this.value; }});
+      ta.value = q.text || '';
+      card.appendChild(ta);
+      if (q.kind !== 'text') {
+        (q.choices || []).forEach(function (c, j) {
+          var mark = el('input', {type: q.kind === 'single' ? 'radio' : 'checkbox', name: 'correct_' + i, checked: !!c.is_correct, disabled: locked, title: 'Верный ответ', onchange: function () {
+            if (q.kind === 'single') q.choices.forEach(function (x, k) { x.is_correct = k === j; });
+            else c.is_correct = this.checked;
+          }});
+          var txt = el('input', {type: 'text', placeholder: 'Вариант ' + (j + 1), disabled: locked, oninput: function () { c.text = this.value; }});
+          txt.value = c.text || '';
+          card.appendChild(el('div', {'class': 'choice'}, [mark, txt,
+            locked ? null : el('button', {type: 'button', 'class': 'btn sm ghost', text: '✕', onclick: function () { q.choices.splice(j, 1); render(); }})]));
+        });
+        if (!locked) card.appendChild(el('button', {type: 'button', 'class': 'btn sm ghost', text: '+ вариант', onclick: function () { q.choices.push({text: '', is_correct: false}); render(); }}));
+        card.appendChild(el('div', {'class': 'muted', style: 'font-size:12px;margin-top:4px', text: q.kind === 'single' ? 'Отметьте один верный вариант' : 'Отметьте все верные варианты (засчитывается только полное совпадение)'}));
+      } else {
+        card.appendChild(el('div', {'class': 'muted', style: 'font-size:12px;margin-top:4px', text: 'Ответ проверяет проверяющий (автор теста, руководитель или HR) в реестре.'}));
+      }
+      root.appendChild(card);
+    });
+  }
+
+  document.querySelectorAll('[data-add]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var kind = b.dataset.add;
+      data.push({text: '', kind: kind, points: 1, choices: kind === 'text' ? [] : [{text: '', is_correct: true}, {text: '', is_correct: false}]});
+      render();
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+  });
+  document.getElementById('builder').addEventListener('submit', function () {
+    document.getElementById('questions_json').value = JSON.stringify(data);
+  });
+  render();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head"><div><h1>Заявка на повышение уровня</h1><p>{{ person.full_name }} · {{ competency.name }}</p></div>
+  <a class="btn ghost" href="{% url 'person_detail' person.pk %}">← Назад</a></div>
+<div class="grid cols-2">
+  <div class="card">
+    <dl class="desc-list">
+      <dt>Текущий уровень</dt><dd><b>{{ level|level_name }}</b></dd>
+      <dt>Запрашиваемый</dt><dd><b>{{ to_level|level_name }}</b> (только +1)</dd>
+      <dt>Согласующий</dt><dd>{% if approver %}{{ approver.full_name }}{% else %}<span class="wrong">не определён — обратитесь к HR</span>{% endif %}</dd>
+    </dl>
+    <form method="post" class="stack" style="margin-top:16px">{% csrf_token %}
+      {% include "_fields.html" %}
+      <button class="btn" type="submit" {% if not approver or level >= 4 %}disabled{% endif %}>Отправить на согласование</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Что означает уровень {{ to_level }}</h2>
+    <p>{{ descriptions|get:to_level|default:"Описание уровня не задано." }}</p>
+    {% if level > 0 %}<h3 style="margin-top:14px" class="muted">Текущий уровень {{ level }}</h3><p class="muted">{{ descriptions|get:level|default:"—" }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

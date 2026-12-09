@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Повышения уровня: OK / NOK</h1>
+    <p>Уровень повышается строго на одну ступень. Решение принимает руководитель на уровень выше; NOK — только с комментарием.</p></div>
+</div>
+<div class="tabs">
+  <a href="?tab=inbox" class="{% if tab == 'inbox' %}active{% endif %}">На моём согласовании{% if nav_pending_approvals %} ({{ nav_pending_approvals }}){% endif %}</a>
+  <a href="?tab=mine" class="{% if tab == 'mine' %}active{% endif %}">Мои заявки</a>
+  <a href="?tab=all" class="{% if tab == 'all' %}active{% endif %}">Все в моей зоне</a>
+</div>
+<form class="filters" method="get"><input type="hidden" name="tab" value="{{ tab }}">
+  <div class="field"><label>Статус</label><select name="status" onchange="this.form.submit()"><option value="">Любой</option>
+    {% for v, l in statuses %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+</form>
+<div class="card flush table-wrap">
+<table>
+  <thead><tr><th>Дата</th><th>Сотрудник</th><th>Компетенция</th><th class="center">Уровень</th><th>Обоснование</th><th>Согласующий</th><th>Статус / решение</th></tr></thead>
+  <tbody>
+  {% for r in items %}
+    <tr>
+      <td class="muted">{{ r.created_at|date:"d.m.Y" }}</td>
+      <td><a href="{% url 'person_detail' r.user_id %}">{{ r.user.full_name }}</a></td>
+      <td>{{ r.competency.name }}</td>
+      <td class="center">{{ r.from_level }} → <b>{{ r.to_level }}</b></td>
+      <td style="max-width:320px">{{ r.justification|linebreaksbr }}{% if r.evidence_attempt_id %}<div><a href="{% url 'attempt_detail' r.evidence_attempt_id %}">Подтверждающий тест →</a></div>{% endif %}</td>
+      <td>{{ r.approver.short_name|default:"—" }}</td>
+      <td style="min-width:260px">
+        {% if r.can_decide %}
+          <form method="post" action="{% url 'promotion_decide' r.pk %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <textarea name="comment" rows="2" placeholder="Комментарий (для NOK обязателен)"></textarea>
+            <div class="actions" style="margin-top:6px">
+              <button class="btn sm ok" name="decision" value="ok">OK</button>
+              <button class="btn sm danger" name="decision" value="nok">NOK</button>
+            </div>
+          </form>
+        {% else %}
+          <span class="badge {% if r.status == 'ok' %}done{% elif r.status == 'nok' %}bad{% elif r.status == 'pending' %}blue{% endif %}">{{ r.get_status_display }}</span>
+          {% if r.decided_by %}<div class="muted" style="font-size:12px">{{ r.decided_by.short_name }}, {{ r.decided_at|date:"d.m.Y" }}</div>{% endif %}
+          {% if r.decision_comment %}<div style="font-size:12px">{{ r.decision_comment }}</div>{% endif %}
+          {% if r.status == 'pending' and user.pk == r.user_id or r.status == 'pending' and user.pk == r.created_by_id %}
+            <form method="post" action="{% url 'promotion_decide' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm ghost" name="decision" value="cancel">Отозвать</button></form>
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="empty">Заявок нет</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

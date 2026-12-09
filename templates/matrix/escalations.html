@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Эскалации по направлениям</h1>
+    <p>Создаются автоматически при просадках: низкое покрытие компетенции в направлении, критичный разрыв у сотрудника, снижение уровня.
+      Не взятая в работу эскалация поднимается на уровень выше по структуре.</p></div>
+  <form method="post" action="{% url 'escalations_recalc' %}" data-loading>{% csrf_token %}<button class="btn secondary" type="submit">Пересчитать сейчас</button></form>
+</div>
+<form class="filters" method="get">
+  <div class="field"><label>Статус</label><select name="status" onchange="this.form.submit()">
+    <option value="active" {% if status == 'active' %}selected{% endif %}>Активные</option>
+    {% for v, l in statuses %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    <option value="" {% if not status %}selected{% endif %}>Все</option></select></div>
+  <div class="field"><label>Тип</label><select name="kind" onchange="this.form.submit()"><option value="">Все</option>
+    {% for v, l in kinds %}<option value="{{ v }}" {% if kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <label class="field" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="mine" value="1" {% if request.GET.mine %}checked{% endif %} onchange="this.form.submit()"> Только мои</label>
+</form>
+<div class="card flush table-wrap">
+<table>
+  <thead><tr><th>Критичность</th><th>Суть</th><th>Направление / подразделение</th><th>Ответственный</th><th class="center">Ур.</th><th>Статус</th><th style="min-width:260px">Действия</th></tr></thead>
+  <tbody>
+  {% for e in items %}
+    <tr>
+      <td><span class="badge {% if e.severity == 'critical' %}bad{% else %}warn{% endif %}">{{ e.get_severity_display }}</span><div class="muted" style="font-size:11px">{{ e.get_kind_display }}</div></td>
+      <td>{{ e.message }}<div class="muted" style="font-size:11px">создана {{ e.created_at|date:"d.m.Y H:i" }}</div>
+        {% if e.resolution_comment %}<div style="font-size:12px;white-space:pre-line;margin-top:4px">{{ e.resolution_comment }}</div>{% endif %}</td>
+      <td>{{ e.department.name }}</td>
+      <td>{{ e.assigned_to.short_name|default:"—" }}</td>
+      <td class="center">{{ e.level }}</td>
+      <td><span class="badge {% if e.status == 'resolved' %}done{% elif e.status == 'in_work' %}blue{% endif %}">{{ e.get_status_display }}</span></td>
+      <td>
+        {% if e.status != 'resolved' %}
+        <form method="post" action="{% url 'escalation_action' e.pk %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <input type="text" name="comment" placeholder="Комментарий / принятые меры">
+          <div class="actions" style="margin-top:6px">
+            {% if e.status == 'open' %}<button class="btn sm secondary" name="action" value="take">В работу</button>{% endif %}
+            <button class="btn sm ok" name="action" value="resolve">Закрыть</button>
+            <button class="btn sm ghost" name="action" value="raise">Выше ↑</button>
+            {% if e.user_id %}<a class="btn sm ghost" href="{% url 'person_detail' e.user_id %}">Профиль</a>{% endif %}
+          </div>
+        </form>
+        {% else %}<span class="muted">{{ e.resolved_at|date:"d.m.Y" }}</span>{% endif %}
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="empty">Эскалаций нет</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

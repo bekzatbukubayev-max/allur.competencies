@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ test.title }}</h1><p>{% if test.competency %}{{ test.competency.name }}{% if test.level %}, уровень {{ test.level }}{% endif %} · {% endif %}проходной балл {{ test.pass_percent }}%</p></div>
+</div>
+{% if deadline_ts %}<div class="timer" id="timer">Осталось времени: <span id="left">—</span></div>{% endif %}
+{% if test.description %}<div class="card"><p style="margin:0">{{ test.description|linebreaksbr }}</p></div>{% endif %}
+<form method="post" action="{% url 'attempt_submit' attempt.pk %}" id="take-form" class="card">{% csrf_token %}
+  {% for q in questions %}
+    <div class="take-q">
+      <p><b>{{ forloop.counter }}. {{ q.text|linebreaksbr }}</b> <span class="muted">({{ q.points }} б.{% if q.kind == 'multiple' %}, несколько ответов{% endif %})</span></p>
+      {% if q.kind == 'text' %}
+        <textarea name="q_{{ q.id }}" rows="4" placeholder="Ваш ответ"></textarea>
+      {% else %}
+        {% for c in q.choices.all %}
+          <label class="opt"><input type="{% if q.kind == 'single' %}radio{% else %}checkbox{% endif %}" name="q_{{ q.id }}" value="{{ c.id }}"> {{ c.text }}</label>
+        {% endfor %}
+      {% endif %}
+    </div>
+  {% empty %}<p class="muted">В тесте нет вопросов.</p>{% endfor %}
+  <button class="btn" type="submit" data-confirm="Завершить тест и отправить ответы?">Завершить тест</button>
+</form>
+{% endblock %}
+{% block scripts %}
+{% if deadline_ts %}
+<script>
+(function () {
+  var deadline = {{ deadline_ts }}, left = document.getElementById('left'), sent = false;
+  function tick() {
+    var ms = deadline - Date.now();
+    if (ms <= 0) {
+      left.textContent = '00:00';
+      if (!sent) { sent = true; document.getElementById('take-form').submit(); }
+      return;
+    }
+    var s = Math.floor(ms / 1000);
+    left.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    setTimeout(tick, 500);
+  }
+  tick();
+})();
+</script>
+{% endif %}
+{% endblock %}

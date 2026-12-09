@@ -1,0 +1,84 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Добрый день, {{ user.first_name|default:user.username }}</h1>
+    <p>{{ user.position|default:"Должность не указана" }}{% if user.department %} · {{ user.department.path }}{% endif %}</p></div>
+</div>
+
+<div class="grid cols-4" style="margin-bottom:18px">
+  <div class="kpi accent"><div class="v">{{ my_compliance|pct }}</div><div class="l">Моё соответствие профилю должности</div></div>
+  <div class="kpi"><div class="v">{{ my_rating.total|pct }}</div><div class="l">Мой рейтинг</div></div>
+  {% if team_size is not None %}
+  <div class="kpi"><div class="v">{{ team_compliance|pct }}</div><div class="l">Соответствие команды ({{ team_size }} чел.)</div></div>
+  <div class="kpi"><div class="v">{{ esc_total }}{% if esc_critical %} <span class="badge bad">{{ esc_critical }} крит.</span>{% endif %}</div><div class="l">Активные эскалации</div></div>
+  {% else %}
+  <div class="kpi"><div class="v">{{ my_milestones|length }}</div><div class="l">Активные вехи</div></div>
+  <div class="kpi"><div class="v">{{ available_tests|length }}</div><div class="l">Доступные тесты</div></div>
+  {% endif %}
+</div>
+
+<div class="grid cols-2">
+  {% if approvals %}
+  <div class="card">
+    <div class="card-head"><h2>Ждут моего решения (OK/NOK)</h2><a href="{% url 'promotions' %}">Все →</a></div>
+    <ul class="list-plain">{% for r in approvals %}
+      <li><a href="{% url 'person_detail' r.user_id %}">{{ r.user.full_name }}</a> — {{ r.competency.name }}: {{ r.from_level }} → <b>{{ r.to_level }}</b>
+        <div class="muted">{{ r.justification|truncatechars:120 }}</div></li>
+    {% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if escalations %}
+  <div class="card">
+    <div class="card-head"><h2>Эскалации на мне</h2><a href="{% url 'escalations' %}?mine=1">Все →</a></div>
+    <ul class="list-plain">{% for e in escalations %}
+      <li><span class="badge {% if e.severity == 'critical' %}bad{% else %}warn{% endif %}">{{ e.get_severity_display }}</span> {{ e.message }}</li>
+    {% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-head"><h2>Мои разрывы с профилем</h2><a href="{% url 'person_detail' user.pk %}">Профиль →</a></div>
+    {% if my_gaps %}
+    <table><thead><tr><th>Компетенция</th><th class="center">Есть</th><th class="center">Нужно</th><th></th></tr></thead><tbody>
+    {% for r in my_gaps %}
+      <tr><td>{{ r.competency.name }}</td><td class="center"><span class="badge {{ r.status }}">{{ r.level }}</span></td><td class="center">{{ r.required }}</td>
+        <td class="num">{% if not r.pending_promotion %}<a class="btn sm secondary" href="{% url 'promotion_new' user.pk r.competency.pk %}">Запросить +1</a>{% else %}<span class="badge blue">заявка подана</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table>
+    {% else %}<p class="muted">Разрывов нет — вы соответствуете профилю должности.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Мои вехи</h2><a href="{% url 'milestones' %}">Все →</a></div>
+    {% if my_milestones %}<ul class="list-plain">{% for m in my_milestones %}
+      <li><b>{{ m.title }}</b> {% if m.is_overdue %}<span class="badge bad">просрочена</span>{% else %}<span class="badge">{{ m.get_status_display }}</span>{% endif %}
+        <div class="muted">до {{ m.due_date|date:"d.m.Y" }}{% if m.competency %} · {{ m.competency.name }} → {{ m.target_level }}{% endif %}</div></li>
+    {% endfor %}</ul>{% else %}<p class="muted">Активных вех нет.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Доступные тесты</h2><a href="{% url 'test_list' %}">Все →</a></div>
+    {% if available_tests %}<ul class="list-plain">{% for t in available_tests %}
+      <li><a href="{% url 'test_take' t.pk %}">{{ t.title }}</a>{% if t.competency %} <span class="muted">· {{ t.competency.name }}{% if t.level %}, уровень {{ t.level }}{% endif %}</span>{% endif %}</li>
+    {% endfor %}</ul>{% else %}<p class="muted">Нет новых тестов.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Мои заявки на повышение</h2></div>
+    {% if my_requests %}<ul class="list-plain">{% for r in my_requests %}
+      <li>{{ r.competency.name }}: {{ r.from_level }} → {{ r.to_level }}
+        <span class="badge {% if r.status == 'ok' %}done{% elif r.status == 'nok' %}bad{% elif r.status == 'pending' %}blue{% endif %}">{{ r.get_status_display }}</span>
+        {% if r.decision_comment %}<div class="muted">{{ r.decision_comment }}</div>{% endif %}</li>
+    {% endfor %}</ul>{% else %}<p class="muted">Заявок нет.</p>{% endif %}
+  </div>
+
+  {% if team_top %}
+  <div class="card">
+    <div class="card-head"><h2>Топ-5 рейтинга команды</h2><a href="{% url 'ratings' %}">Рейтинг →</a></div>
+    <table><tbody>{% for r in team_top %}
+      <tr><td>{{ r.place }}</td><td><a href="{% url 'person_detail' r.user.pk %}">{{ r.user.full_name }}</a></td><td class="num"><b>{{ r.total|pct }}</b></td></tr>
+    {% endfor %}</tbody></table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

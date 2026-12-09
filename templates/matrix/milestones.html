@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Вехи развития</h1><p>Контрольные точки индивидуальных планов развития</p></div>
+  {% if can_create %}<a class="btn" href="{% url 'milestone_new' %}">+ Веха</a>{% endif %}
+</div>
+<div class="tabs">
+  <a href="?" class="{% if not status %}active{% endif %}">Все</a>
+  <a href="?status=overdue" class="{% if status == 'overdue' %}active{% endif %}">Просроченные</a>
+  {% for v, l in statuses %}<a href="?status={{ v }}" class="{% if status == v %}active{% endif %}">{{ l }}</a>{% endfor %}
+</div>
+<div class="card flush table-wrap">
+<table>
+  <thead><tr><th>Срок</th><th>Сотрудник</th><th>Веха</th><th>Компетенция</th><th>Статус</th><th></th></tr></thead>
+  <tbody>
+  {% for m in items %}
+    <tr>
+      <td class="{% if m.is_overdue %}wrong{% endif %}">{{ m.due_date|date:"d.m.Y" }}</td>
+      <td><a href="{% url 'person_detail' m.user_id %}">{{ m.user.short_name }}</a></td>
+      <td><span class="act act-{{ m.activity }}" title="{{ m.get_activity_display }}">{{ m.activity }}</span> <b>{{ m.title }}</b>{% if m.evidence %}<div class="muted" style="font-size:12px">{% if m.weeks %}{{ m.weeks }} нед. · {% endif %}подтверждение: {{ m.evidence }}</div>{% endif %}{% if m.description %}<div class="muted" style="font-size:12px">{{ m.description|truncatechars:160 }}</div>{% endif %}</td>
+      <td>{% if m.competency %}{{ m.competency.name }} → {{ m.target_level|default:"" }}{% else %}—{% endif %}</td>
+      <td>{% if m.is_overdue %}<span class="badge bad">просрочена</span>{% elif m.status == 'done' %}<span class="badge done">{{ m.get_status_display }}</span>{% else %}<span class="badge">{{ m.get_status_display }}</span>{% endif %}</td>
+      <td class="num">
+        <div class="actions" style="justify-content:flex-end">
+        {% if m.user_id == user.pk and m.status == 'planned' %}
+          <form method="post" action="{% url 'milestone_status' m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="in_progress"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm ghost">В работу</button></form>
+        {% endif %}
+        {% if m.can_manage %}
+          {% if m.status != 'done' and m.status != 'cancelled' %}
+          <form method="post" action="{% url 'milestone_status' m.pk %}">{% csrf_token %}<input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm ok">Выполнена</button></form>
+          {% endif %}
+          <a class="btn sm ghost" href="{% url 'milestone_edit' m.pk %}">✎</a>
+        {% endif %}
+        </div>
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="6" class="empty">Вех нет</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

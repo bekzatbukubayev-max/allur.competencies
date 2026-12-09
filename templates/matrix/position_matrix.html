@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Профиль должности: {{ position.name }}</h1><p>{{ position.department|default:"" }} {% if position.description %}· {{ position.description }}{% endif %}</p></div>
+  <div class="actions">
+    {% if user.can_use_assistant and user.can_manage_catalog %}<a class="btn secondary" href="{% url 'assistant' %}?position={{ position.pk }}">ИИ: предложить профиль</a>{% endif %}
+    <a class="btn ghost" href="{% url 'matrix' %}?view=positions">← К матрице</a>
+  </div>
+</div>
+<div class="grid" style="grid-template-columns: minmax(0,3fr) minmax(0,1fr)">
+<form method="post" class="card flush">{% csrf_token %}
+  <table>
+    <thead><tr><th>Компетенция</th><th style="width:200px">Требуемый уровень</th><th style="width:90px">Вес</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      {% if r.c.is_cluster %}
+        <tr><td colspan="3" class="subhead" style="padding-left:{{ r.depth|indent }}px"><strong>{{ r.c.name }}</strong></td></tr>
+      {% else %}
+        <tr>
+          <td style="padding-left:{{ r.depth|indent }}px">{{ r.c.name }}</td>
+          <td>{% if editable %}
+            <select name="req_{{ r.c.pk }}"><option value="">— не требуется</option>
+              {% for lv, name in level_choices %}<option value="{{ lv }}" {% if r.req.required_level == lv %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>{% else %}{{ r.req.required_level|level_name }}{% endif %}</td>
+          <td>{% if editable %}<input type="number" min="1" max="10" name="w_{{ r.c.pk }}" value="{{ r.req.weight|default:1 }}">{% else %}{{ r.req.weight|default:"" }}{% endif %}</td>
+        </tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if editable %}<div style="padding:14px 18px"><button class="btn" type="submit">Сохранить профиль</button></div>{% endif %}
+</form>
+<div class="card">
+  <h2>Сотрудники на должности</h2>
+  <ul class="list-plain">{% for e in employees %}<li><a href="{% url 'person_detail' e.pk %}">{{ e.full_name }}</a></li>{% empty %}<li class="muted">Нет</li>{% endfor %}</ul>
+  <p class="muted" style="margin-top:12px;font-size:12px">Вес влияет на % соответствия профилю и рейтинг: ключевые компетенции получают больший вес.</p>
+</div>
+</div>
+{% endblock %}

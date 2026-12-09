@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load app_tags %}
+{% block content %}
+{% include "matrix/_matrix_tabs.html" %}
+<div class="filters">
+  <p class="muted" style="margin:0">Требуемый уровень компетенции для каждой должности. Нажмите на должность, чтобы изменить профиль.</p>
+  <div class="legend"><span><i class="cell lv1"></i>1</span><span><i class="cell lv2"></i>2</span><span><i class="cell lv3"></i>3</span><span><i class="cell lv4"></i>4</span></div>
+</div>
+<div class="card flush table-wrap">
+  {% if rows and columns %}
+  <table class="matrix">
+    <thead><tr>
+      <th class="sticky">Должность</th>
+      {% for c in columns %}<th class="rot" title="{{ c.path }}"><div>{{ c.name|truncatechars:28 }}</div></th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="sticky"><a href="{% url 'position_matrix' r.position.pk %}">{{ r.position.name }}</a><div class="muted" style="font-size:11px">{{ r.position.department|default:"" }}</div></td>
+        {% for v in r.cells %}<td class="cell {% if v %}lv{{ v }}{% else %}na{% endif %}">{{ v|default:"·" }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">Профили должностей ещё не заданы.</div>{% endif %}
+</div>
+{% endblock %}
