@@ -66,7 +66,7 @@
       {% for r in overview.readiness %}
         <div class="ready-row">
           <a href="{% url 'person_detail' r.user.pk %}?tab=readiness">{{ r.user.short_name }}</a>
-          <span class="muted ready-pos">→ {{ r.position.name }}</span>
+          <span class="muted ready-pos">→ {{ r.position.name }} · <span class="hz-{{ r.horizon.css }}">{{ r.horizon.label|lower }}</span></span>
           <span class="ready {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}">{{ r.percent|floatformat:0 }}%</span>
         </div>
       {% empty %}<p class="muted">Карьерные треки не заданы. HR указывает следующие роли в карточке должности.</p>{% endfor %}

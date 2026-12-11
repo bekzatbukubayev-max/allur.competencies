@@ -13,16 +13,27 @@
     {% if c.decisions %}<div><span>Решения:</span> {{ c.decisions }}</div>{% endif %}
   </div>
 
+  {% if c.value %}
+  <div class="value-box">
+    <div class="value-letter">{{ c.value.letter }}</div>
+    <div>
+      <div class="eyebrow">Ценность Allur</div>
+      <b>{{ c.value.name }}</b> — {{ c.value.translation }}
+      {% if c.value.indicator_list %}<ul class="value-ind">{% for i in c.value.indicator_list %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
   <h2 class="red">Как выглядит по уровням</h2>
   <table class="levels-table">
-    <thead><tr><th style="width:70px">Ур.</th><th>Что делает</th><th style="width:34%">Факт для 3–4</th></tr></thead>
+    <thead><tr><th style="width:150px">Уровень</th><th>Что делает</th><th style="width:32%">Подтверждающий факт</th></tr></thead>
     <tbody>
     {% for lv in levels %}
       <tr class="{% if lv.is_required %}required{% endif %}">
-        <td><b>{{ lv.level }}</b>{% if lv.is_required %}<div class="req-label">требуется</div>{% endif %}
+        <td><b>{{ lv.level|level_name }}</b>{% if lv.is_required %}<div class="req-label">требуется</div>{% endif %}
           {% if ec and ec.level == lv.level %}<div class="muted" style="font-size:11px">подтверждён</div>{% endif %}</td>
         <td>{{ lv.description }}</td>
-        <td>{% if lv.level >= 3 and lv.evidence %}{{ lv.evidence }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if lv.evidence %}{{ lv.evidence }}{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>
     {% empty %}<tr><td colspan="3" class="empty">Описания уровней не заполнены.</td></tr>{% endfor %}
     </tbody>
@@ -35,7 +46,7 @@
     <p class="muted" style="margin-bottom:8px">Отметьте то, что вы делаете регулярно, а не разово. Самооценка — наивысший уровень, где отмечены все ступени до него включительно.</p>
     {% for lv in levels %}
       <label class="check-row"><input type="checkbox" name="levels" value="{{ lv.level }}" {% if lv.checked %}checked{% endif %}>
-        <span><b>{{ lv.level }}.</b> {{ lv.description }}</span></label>
+        <span><b>{{ lv.level|level_name }}.</b> {{ lv.description }}</span></label>
     {% endfor %}
     <div class="actions" style="margin-top:14px">
       <button class="btn" type="submit">Сохранить самопроверку</button>

@@ -187,7 +187,10 @@
     <div class="card-head" style="align-items:flex-start">
       <div><h2 style="margin-bottom:4px">→ {{ r.position.name }}</h2>
         <div class="muted">{% if r.position.grade %}грейд {{ r.position.grade }} · {% endif %}выполнено требований {{ r.met }} из {{ r.total }}</div></div>
-      <span class="ready {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}">{{ r.percent|pct }}</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="badge {{ r.horizon.css }}" title="Горизонт для карты преемственности">{{ r.horizon.label }}</span>
+        <span class="ready {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}">{{ r.percent|pct }}</span>
+      </div>
     </div>
     <div class="progress {% if r.percent >= 80 %}ok{% elif r.percent >= 60 %}warn{% else %}bad{% endif %}"><span style="width:{{ r.percent|default:0 }}%"></span></div>
     {% if r.gaps %}

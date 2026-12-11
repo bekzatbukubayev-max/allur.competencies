@@ -33,6 +33,7 @@ def index(request):
         "competencies": Competency.objects.filter(kind=Competency.Kind.COMPETENCY, is_active=True),
         "people": User.objects.filter(pk__in=manageable_user_ids(request.user)).select_related("position"),
         "drafts": _drafts_for(request.user)[:15],
+        "ai_label": services.provider_label(),
     })
 
 

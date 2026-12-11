@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -32,6 +32,7 @@ from .models import (
     PromotionRequest,
     Requirement,
     Source,
+    Value,
 )
 
 
@@ -50,7 +51,10 @@ def competency_map(request):
     for lv in CompetencyLevel.objects.all():
         levels.setdefault(lv.competency_id, []).append(lv)
     nodes = [{"c": c, "depth": d, "req_count": req_counts.get(c.id, 0), "levels": levels.get(c.id, [])} for c, d in tree]
-    return render(request, "matrix/competency_map.html", {"nodes": nodes})
+    values = Value.objects.prefetch_related(
+        Prefetch("competencies", queryset=Competency.objects.filter(is_active=True).order_by("code", "order"))
+    )
+    return render(request, "matrix/competency_map.html", {"nodes": nodes, "values": values})
 
 
 @catalog_required
@@ -87,7 +91,7 @@ def competency_form(request, pk=None):
 
 def competency_material(request, pk):
     """Обучающий материал по компетенции: смысл, уровни, факты и самопроверка."""
-    comp = get_object_or_404(Competency.objects.select_related("parent"), pk=pk, kind=Competency.Kind.COMPETENCY)
+    comp = get_object_or_404(Competency.objects.select_related("parent", "value"), pk=pk, kind=Competency.Kind.COMPETENCY)
     person = request.user
     if request.GET.get("user"):
         other = get_object_or_404(User, pk=request.GET["user"])

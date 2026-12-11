@@ -9,6 +9,7 @@ from .models import (
     Milestone,
     PromotionRequest,
     Requirement,
+    Value,
 )
 
 
@@ -17,10 +18,15 @@ class LevelInline(admin.TabularInline):
     extra = 0
 
 
+@admin.register(Value)
+class ValueAdmin(admin.ModelAdmin):
+    list_display = ("letter", "name", "translation", "order")
+
+
 @admin.register(Competency)
 class CompetencyAdmin(admin.ModelAdmin):
-    list_display = ("name", "kind", "parent", "order", "is_active")
-    list_filter = ("kind", "is_active")
+    list_display = ("name", "code", "kind", "parent", "value", "order", "is_active")
+    list_filter = ("kind", "is_active", "value")
     search_fields = ("name", "code")
     inlines = [LevelInline]
 

@@ -364,3 +364,28 @@ details.popover > summary::-webkit-details-marker { display: none; }
 .action-btns .btn.sm { font-size: 11px; padding: 2px 8px; color: var(--gray-60); }
 .action-btns .btn.sm:hover { color: var(--gray); }
 .matrix.team td { padding-top: 4px; padding-bottom: 4px; line-height: 1.4; }
+
+/* Ценности БЕРІК */
+.values-card { margin-bottom: 16px; }
+.values-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.values-head h2 { margin: 0; }
+.values-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.value-item { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.value-letter { width: 34px; height: 34px; border-radius: 50%; background: var(--red); color: var(--white); display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 17px; flex: none; margin-bottom: 6px; }
+.value-name { font-weight: 500; font-size: 13px; line-height: 1.25; }
+.value-tr { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.value-ind { margin: 0 0 8px 16px; padding: 0; font-size: 12px; color: var(--gray-80); }
+.value-ind li { margin-bottom: 3px; }
+.value-comps { display: flex; flex-direction: column; gap: 4px; margin-top: auto; }
+.value-comps .badge { white-space: normal; text-align: left; text-decoration: none; }
+.badge.value { background: var(--red-light); color: var(--red-80); border-color: var(--red-20); }
+.value-box { display: flex; gap: 12px; align-items: flex-start; background: var(--red-light); border-radius: var(--r-md); padding: 12px 14px; margin: 14px 0 6px; font-size: 13px; }
+.value-box .value-letter { margin-bottom: 0; }
+.value-box .eyebrow { margin-bottom: 2px; }
+.value-box .value-ind { margin-top: 6px; margin-bottom: 0; }
+@media (max-width: 1100px) { .values-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Горизонт готовности (карта преемственности) */
+.hz-ok { color: var(--ok); }
+.hz-warn { color: var(--warn); }
+.hz-bad { color: var(--bad); }

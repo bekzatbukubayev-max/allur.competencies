@@ -5,15 +5,37 @@ from django.utils import timezone
 MAX_LEVEL = 4
 LEVEL_CHOICES = [
     (0, "0 — нет"),
-    (1, "1 — базовый"),
-    (2, "2 — опытный"),
-    (3, "3 — продвинутый"),
-    (4, "4 — эксперт"),
+    (1, "1 — начальный"),
+    (2, "2 — развивающийся"),
+    (3, "3 — устойчивый"),
+    (4, "4 — лидерский"),
 ]
 LEVEL_NAMES = dict(LEVEL_CHOICES)
 REQUIRED_LEVEL_CHOICES = LEVEL_CHOICES[1:]
 
 User = settings.AUTH_USER_MODEL
+
+
+class Value(models.Model):
+    """Корпоративная ценность (БЕРІК) с поведенческими индикаторами."""
+
+    letter = models.CharField("Буква", max_length=4, blank=True)
+    name = models.CharField("Название", max_length=120, help_text="Например: БІРЛІК")
+    translation = models.CharField("Перевод", max_length=120, blank=True, help_text="Например: Единство")
+    indicators = models.TextField("Индикаторы", blank=True, help_text="По одному на строку.")
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Ценность"
+        verbose_name_plural = "Ценности"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return f"{self.name} — {self.translation}" if self.translation else self.name
+
+    @property
+    def indicator_list(self):
+        return [line.strip() for line in self.indicators.splitlines() if line.strip()]
 
 
 class Competency(models.Model):
@@ -34,6 +56,10 @@ class Competency(models.Model):
     why = models.TextField("Зачем Allur", blank=True, help_text="Как компетенция связана с целями компании.")
     indicators = models.TextField("Показатели", blank=True, help_text="Бизнес-метрики, на которые влияет компетенция.")
     decisions = models.TextField("Решения", blank=True, help_text="Какие HR-решения опираются на оценку.")
+    value = models.ForeignKey(
+        Value, verbose_name="Ценность", null=True, blank=True, on_delete=models.SET_NULL, related_name="competencies",
+        help_text="Какую корпоративную ценность выражает компетенция.",
+    )
     order = models.PositiveIntegerField("Порядок", default=0)
     is_active = models.BooleanField("Активна", default=True)
 
@@ -66,7 +92,7 @@ class Competency(models.Model):
 
     @property
     def group_name(self):
-        """Название блока верхнего уровня (например, «Ядро»)."""
+        """Название блока верхнего уровня (например, «Корпоративные компетенции»)."""
         chain = self.ancestors()
         return chain[-1].name if chain else ""
 

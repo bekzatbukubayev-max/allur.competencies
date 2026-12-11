@@ -192,8 +192,30 @@ def profile_stats(user, rows):
     }
 
 
+HORIZONS = {
+    "now": ("Готов сейчас", "ok"),
+    "1y": ("Готов через 1 год", "warn"),
+    "2-3y": ("Готов через 2–3 года", "bad"),
+}
+
+
+READY_NOW, READY_1Y = 90, 70
+
+
+def readiness_horizon(percent):
+    """Горизонт готовности для карты преемственности (Стратегия HR 2027) по % соответствия профилю роли.
+
+    Разрыв считается не по ступеням, а по проценту: компетенции, новые для роли (например, управленческие
+    у будущего руководителя), ещё не оценены, и ступенчатое правило всех отправляло бы в «2–3 года».
+    """
+    percent = percent or 0
+    key = "now" if percent >= READY_NOW else "1y" if percent >= READY_1Y else "2-3y"
+    label, css = HORIZONS[key]
+    return {"key": key, "label": label, "css": css}
+
+
 def role_readiness(user, positions):
-    """Готовность сотрудника к должностям: % соответствия их профилю и недостающие компетенции."""
+    """Готовность сотрудника к должностям: % соответствия их профилю, недостающие компетенции, горизонт."""
     positions = list(positions)
     reqs = requirements_by_position([p.id for p in positions])
     levels = levels_by_user([user.pk]).get(user.pk, {})
@@ -208,9 +230,11 @@ def role_readiness(user, positions):
             if lv < req:
                 gaps.append({"competency": comps[cid], "required": req, "level": lv, "gap": req - lv})
         gaps.sort(key=lambda g: (-g["gap"], g["competency"].name))
+        percent = compliance(preq, levels)
         result.append({
-            "position": p, "percent": compliance(preq, levels), "gaps": gaps,
+            "position": p, "percent": percent, "gaps": gaps,
             "total": len(preq), "met": len(preq) - len(gaps),
+            "horizon": readiness_horizon(percent),
         })
     result.sort(key=lambda x: -(x["percent"] or 0))
     return result
@@ -258,7 +282,7 @@ def team_overview(users, deficits_top=5, readiness_top=6):
             if pct is not None and (best is None or pct > best[1]):
                 best = (p, pct)
         if best:
-            readiness.append({"user": u, "position": best[0], "percent": best[1]})
+            readiness.append({"user": u, "position": best[0], "percent": best[1], "horizon": readiness_horizon(best[1])})
 
     comps = {c.id: c for c in Competency.objects.filter(id__in=list(deficit))}
     deficits = sorted(

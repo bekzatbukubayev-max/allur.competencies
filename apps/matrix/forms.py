@@ -8,7 +8,7 @@ from .models import REQUIRED_LEVEL_CHOICES, Competency, Milestone
 class CompetencyForm(forms.ModelForm):
     class Meta:
         model = Competency
-        fields = ["kind", "parent", "name", "code", "description", "why", "indicators", "decisions", "order", "is_active"]
+        fields = ["kind", "parent", "name", "code", "value", "description", "why", "indicators", "decisions", "order", "is_active"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
             "why": forms.Textarea(attrs={"rows": 2}),

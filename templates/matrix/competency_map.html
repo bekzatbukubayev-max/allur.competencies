@@ -1,13 +1,29 @@
 {% extends "base.html" %}{% load app_tags %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Иерархия компетенций</h1><p>Структурная карта: блоки → компетенции → уровни 1–4 с поведенческими индикаторами</p></div>
+  <div><h1>Иерархия компетенций</h1><p>Структурная карта: ценности → блоки → компетенции → уровни от «Начального» до «Лидерского» с поведенческими индикаторами</p></div>
   {% if user.can_manage_catalog %}<div class="actions">
     <a class="btn" href="{% url 'competency_new' %}?kind=cluster">+ Блок</a>
     <a class="btn secondary" href="{% url 'competency_new' %}">+ Компетенция</a>
     {% if user.can_use_assistant %}<a class="btn secondary" href="{% url 'assistant' %}">ИИ: сформировать</a>{% endif %}
   </div>{% endif %}
 </div>
+{% if values %}
+<div class="card values-card">
+  <div class="values-head"><h2>Ценности Allur · БЕРІК</h2><span class="muted">Каждая компетенция выражает одну из ценностей</span></div>
+  <div class="values-grid">
+    {% for v in values %}
+    <div class="value-item">
+      <div class="value-letter">{{ v.letter }}</div>
+      <div class="value-name">{{ v.name }}</div>
+      <div class="value-tr">{{ v.translation }}</div>
+      {% if v.indicator_list %}<ul class="value-ind">{% for i in v.indicator_list %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+      <div class="value-comps">{% for c in v.competencies.all %}<a class="badge" href="{% url 'competency_material' c.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ c.name }}">{{ c.code|default:c.name }} · {{ c.name }}</a>{% endfor %}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 <div class="card flush">
   {% for n in nodes %}
     <div class="tree-row {% if n.c.is_cluster %}cluster{% endif %} {% if not n.c.is_active %}inactive{% endif %}" style="padding-left:{{ n.depth|indent }}px">
@@ -17,13 +33,14 @@
         {% else %}
           <span class="toggle" data-toggle="lv-{{ n.c.pk }}">▸</span> <b>{{ n.c.name }}</b>
           {% if n.c.code %}<span class="badge">{{ n.c.code }}</span>{% endif %}
+          {% if n.c.value %}<span class="badge value" title="Ценность: {{ n.c.value }}">{{ n.c.value.letter }} · {{ n.c.value.name }}</span>{% endif %}
           {% if n.req_count %}<span class="badge blue" title="Используется в профилях должностей">в {{ n.req_count }} профилях</span>{% endif %}
           {% if not n.c.is_active %}<span class="badge">неактивна</span>{% endif %}
         {% endif %}
         {% if n.c.description %}<div class="muted" style="font-size:12px">{{ n.c.description }}</div>{% endif %}
         {% if not n.c.is_cluster %}
           <div class="levels" id="lv-{{ n.c.pk }}">
-            {% for lv in n.levels %}<div><b>{{ lv.level }}</b> — {{ lv.description }}</div>{% empty %}<div class="muted">Описания уровней не заданы</div>{% endfor %}
+            {% for lv in n.levels %}<div><b>{{ lv.level|level_name }}</b>: {{ lv.description }}</div>{% empty %}<div class="muted">Описания уровней не заданы</div>{% endfor %}
           </div>
         {% endif %}
       </div>

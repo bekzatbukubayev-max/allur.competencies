@@ -103,6 +103,13 @@ BRAND_FONTS = (BASE_DIR / "static" / "fonts" / "fonts.css").exists()
 # --- Предметные настройки -------------------------------------------------
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
 
+# ИИ-помощник: gemini (Google AI Studio) или anthropic (Claude). По умолчанию — gemini, если задан его ключ
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+AI_PROVIDER = (os.getenv("AI_PROVIDER") or ("gemini" if GEMINI_API_KEY else "anthropic")).strip().lower()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-flash-lite-latest")
+GEMINI_TIMEOUT = int(os.getenv("GEMINI_TIMEOUT", "120"))
+
 # Эскалация: покрытие компетенции в подразделении ниже порога (%) -> эскалация руководителю
 ESCALATION_COVERAGE_THRESHOLD = float(os.getenv("ESCALATION_COVERAGE_THRESHOLD", "70"))
 # Разрыв сотрудника (требуемый - фактический) не меньше порога -> эскалация
